@@ -93,7 +93,7 @@ export default function AccountPage() {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: `${window.location.origin}/account`,
+        redirectTo: `${window.location.origin}/auth/callback?next=/account`,
       },
     });
     if (error) setAuthMessage(error.message);
@@ -107,7 +107,7 @@ export default function AccountPage() {
       email: emailInput.trim(),
       options: {
         data: referredBy ? { referred_by: referredBy } : undefined,
-        emailRedirectTo: `${window.location.origin}/account`,
+        emailRedirectTo: `${window.location.origin}/auth/callback?next=/account`,
       },
     });
     if (error) {

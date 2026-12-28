@@ -147,7 +147,9 @@ export default function AdminVaultPage() {
     setAuthMsg(null);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${window.location.origin}/zr-studio-vault` },
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback?next=/zr-studio-vault`,
+      },
     });
     if (error) setAuthMsg(error.message);
   };
@@ -162,7 +164,9 @@ export default function AdminVaultPage() {
     }
     const { error } = await supabase.auth.signInWithOtp({
       email: cleaned,
-      options: { emailRedirectTo: `${window.location.origin}/zr-studio-vault` },
+      options: {
+        emailRedirectTo: `${window.location.origin}/auth/callback?next=/zr-studio-vault`,
+      },
     });
     if (error) {
       setAuthMsg(error.message);
