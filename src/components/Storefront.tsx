@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
 import { Product } from "@/types/product";
 import { ProductCard } from "./ProductCard";
@@ -16,7 +16,15 @@ export function Storefront({ products, whatsappNumber }: StorefrontProps) {
   const [query, setQuery] = useState("");
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
 
-  // Guest default: 2 free tries/day (will sync with Supabase / localStorage in Milestone 3 & 5)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get("ref");
+    if (ref) {
+      localStorage.setItem("zerise_ref", ref.trim().toUpperCase());
+    }
+  }, []);
+
+  // Guest default: 2 free tries/day
   const triesLeftToday = 2;
 
   const filtered = useMemo(() => {
