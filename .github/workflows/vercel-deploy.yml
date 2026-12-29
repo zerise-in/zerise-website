@@ -6,16 +6,22 @@ on:
       - main
 
 jobs:
-  trigger-vercel:
+  deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Trigger Vercel Deploy Hook
+      - name: Checkout zerise-in/zerise-website
+        uses: actions/checkout@v4
+
+      - name: Deploy directly to Vercel Production
         env:
-          VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
-          if [ -z "$VERCEL_DEPLOY_HOOK" ]; then
-            echo "VERCEL_DEPLOY_HOOK secret not set yet — skipping."
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "Waiting for VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID secrets."
             exit 0
           fi
-          curl -fsS -X POST "$VERCEL_DEPLOY_HOOK"
-          echo "Triggered Vercel deployment!"
+          npx --yes vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
+          npx --yes vercel@latest build --prod --token="$VERCEL_TOKEN"
+          npx --yes vercel@latest deploy --prebuilt --prod --token="$VERCEL_TOKEN"
