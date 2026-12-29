@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import Script from "next/script";
 import { createClient } from "@/lib/supabase/client";
 import { TactileButton } from "./TactileButton";
 
@@ -17,6 +16,7 @@ declare global {
           initialize: (config: {
             client_id: string;
             callback: (res: GoogleCredentialResponse) => void;
+            nonce?: string;
             use_fedcm_for_prompt?: boolean;
           }) => void;
           renderButton: (
@@ -42,6 +42,16 @@ interface GoogleSignInButtonProps {
   label?: string;
 }
 
+async function generateNonce(): Promise<{ raw: string; hashed: string }> {
+  const raw = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
+  const encoder = new TextEncoder();
+  const encoded = encoder.encode(raw);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", encoded);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  const hashed = hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+  return { raw, hashed };
+}
+
 export function GoogleSignInButton({
   onSuccess,
   onError,
@@ -49,56 +59,88 @@ export function GoogleSignInButton({
   label = "Continue with Google",
 }: GoogleSignInButtonProps) {
   const buttonContainerRef = useRef<HTMLDivElement>(null);
-  const [scriptLoaded, setScriptLoaded] = useState(false);
+  const [rendered, setRendered] = useState(false);
   const [busy, setBusy] = useState(false);
-  const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+  const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim();
 
   useEffect(() => {
-    if (typeof window !== "undefined" && window.google?.accounts?.id) {
-      setScriptLoaded(true);
-    }
-  }, []);
+    if (!clientId) return;
+    let cancelled = false;
 
-  useEffect(() => {
-    if (!clientId || !scriptLoaded || !window.google || !buttonContainerRef.current) {
-      return;
-    }
+    const initAndRender = async () => {
+      if (cancelled || !window.google?.accounts?.id || !buttonContainerRef.current) {
+        return;
+      }
 
-    const supabase = createClient();
-    window.google.accounts.id.initialize({
-      client_id: clientId,
-      use_fedcm_for_prompt: true,
-      callback: async (response: GoogleCredentialResponse) => {
-        setBusy(true);
-        try {
-          const { error } = await supabase.auth.signInWithIdToken({
-            provider: "google",
-            token: response.credential,
-          });
-          if (error) {
-            onError(error.message);
-          } else {
-            await onSuccess();
+      const { raw, hashed } = await generateNonce();
+      if (cancelled || !buttonContainerRef.current) return;
+
+      const supabase = createClient();
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        nonce: hashed,
+        use_fedcm_for_prompt: true,
+        callback: async (response: GoogleCredentialResponse) => {
+          setBusy(true);
+          try {
+            const { error } = await supabase.auth.signInWithIdToken({
+              provider: "google",
+              token: response.credential,
+              nonce: raw,
+            });
+            if (error) {
+              onError(error.message);
+            } else {
+              await onSuccess();
+            }
+          } catch (err) {
+            onError(
+              err instanceof Error ? err.message : "Google sign-in failed."
+            );
+          } finally {
+            setBusy(false);
           }
-        } catch (err) {
-          onError(
-            err instanceof Error ? err.message : "Google sign-in failed."
-          );
-        } finally {
-          setBusy(false);
-        }
-      },
-    });
+        },
+      });
 
-    buttonContainerRef.current.innerHTML = "";
-    window.google.accounts.id.renderButton(buttonContainerRef.current, {
-      theme: "filled_black",
-      size: "large",
-      text: "continue_with",
-      shape: "rectangular",
-      width: 340,
-    });
-  }, [clientId, scriptLoaded, onSuccess, onError]);
+      const containerWidth = buttonContainerRef.current.clientWidth || 280;
+      const buttonWidth = Math.max(220, Math.min(340, containerWidth));
+
+      buttonContainerRef.current.innerHTML = "";
+      window.google.accounts.id.renderButton(buttonContainerRef.current, {
+        theme: "filled_black",
+        size: "large",
+        text: "continue_with",
+        shape: "rectangular",
+        width: buttonWidth,
+      });
+      setRendered(true);
+    };
+
+    if (window.google?.accounts?.id) {
+      initAndRender();
+    } else {
+      const existing = document.querySelector<HTMLScriptElement>(
+        'script[src="https://accounts.google.com/gsi/client"]'
+      );
+      if (existing) {
+        existing.addEventListener("load", initAndRender);
+      } else {
+        const script = document.createElement("script");
+        script.src = "https://accounts.google.com/gsi/client";
+        script.async = true;
+        script.defer = true;
+        script.onload = () => {
+          initAndRender();
+        };
+        document.head.appendChild(script);
+      }
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [clientId, onSuccess, onError]);
 
   const handleFallbackOAuth = async () => {
     const supabase = createClient();
@@ -131,16 +173,15 @@ export function GoogleSignInButton({
 
   return (
     <div className="w-full">
-      <Script
-        src="https://accounts.google.com/gsi/client"
-        strategy="afterInteractive"
-        onLoad={() => setScriptLoaded(true)}
-        onReady={() => setScriptLoaded(true)}
-      />
       <div
         ref={buttonContainerRef}
         className="flex min-h-[44px] w-full items-center justify-center overflow-hidden"
       />
+      {!rendered && (
+        <p className="mt-1 text-center text-[11px] uppercase tracking-wider text-[var(--muted)]">
+          Loading Google Sign-In...
+        </p>
+      )}
       {busy && (
         <p className="mt-2 text-center text-[11px] uppercase tracking-wider text-[#D4AF37]">
           Signing you in...
