@@ -23,6 +23,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { Product, ProductType, AffiliatePlatform, SiteSettings } from "@/types/product";
 import { TactileButton } from "@/components/TactileButton";
+import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 
 const ADMIN_EMAILS = ["shanmaxshaji@gmail.com", "zerise.in@gmail.com"];
 const ALL_SIZES = ["XS", "S", "M", "L", "XL", "XXL", "Free Size"];
@@ -446,13 +447,21 @@ export default function AdminVaultPage() {
         </p>
 
         <div className="theme-transition mt-8 border border-[var(--border)] bg-[var(--surface)] p-6">
-          <TactileButton
-            type="button"
-            onClick={handleAdminGoogleLogin}
-            className="w-full bg-[var(--fg)] px-4 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--bg)]"
-          >
-            Admin Sign In with Google
-          </TactileButton>
+          <GoogleSignInButton
+            fallbackRedirectPath="/zr-studio-vault"
+            label="Admin Sign In with Google"
+            onSuccess={async () => {
+              const {
+                data: { user },
+              } = await supabase.auth.getUser();
+              const email = user?.email ?? null;
+              setUserEmail(email);
+              if (email && ADMIN_EMAILS.includes(email.toLowerCase())) {
+                await loadAllData();
+              }
+            }}
+            onError={(msg) => setAuthMsg(msg)}
+          />
 
           <div className="my-5 flex items-center gap-3">
             <span className="h-px flex-1 bg-[var(--border)]" />

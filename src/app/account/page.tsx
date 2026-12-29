@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { TactileButton } from "@/components/TactileButton";
+import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 import { isSoundMuted, setSoundMuted } from "@/lib/sound";
 
 interface Profile {
@@ -177,13 +178,11 @@ export default function AccountPage() {
         </p>
 
         <div className="theme-transition mt-8 border border-[var(--border)] bg-[var(--surface)] p-6">
-          <TactileButton
-            type="button"
-            onClick={handleGoogleSignIn}
-            className="flex w-full items-center justify-center gap-2 bg-[var(--fg)] px-4 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--bg)]"
-          >
-            <span>Continue with Google</span>
-          </TactileButton>
+          <GoogleSignInButton
+            fallbackRedirectPath="/account"
+            onSuccess={loadAccount}
+            onError={(msg) => setAuthMessage(msg)}
+          />
 
           <div className="my-5 flex items-center gap-3">
             <span className="h-px flex-1 bg-[var(--border)]" />
