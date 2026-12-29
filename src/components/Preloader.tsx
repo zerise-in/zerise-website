@@ -4,29 +4,40 @@ import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ZeriseLogo } from "./ZeriseLogo";
 
+function FourPointSparkle({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="#D4AF37"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M12 0L14.6 9.4L24 12L14.6 14.6L12 24L9.4 14.6L0 12L9.4 9.4L12 0Z" />
+    </svg>
+  );
+}
+
 /**
- * 2-Second Brand Preloader:
- * 0.0s - 0.5s: Fade In centered `zérise` logo
- * 0.5s - 1.0s: Editorial hold
- * 1.0s - 1.5s: ONLY the dot on `i` illuminates in Solid Gold (#D4AF37) and emits a wide radiant bloom
- * 1.5s - 2.0s: Fade out cleanly to reveal the storefront
+ * V2 Preloader (2.1s):
+ * 0.0s - 0.5s: `zérise` wordmark fades in smoothly centered
+ * 0.5s - 1.0s: Calm editorial hold
+ * 1.0s - 1.7s: Crisp, tight 4-point golden star sparkle (#D4AF37) strictly on the `i`-dot
+ * 1.7s - 2.1s: Clean fade out to reveal the storefront
  */
 export function Preloader() {
   const [visible, setVisible] = useState(true);
-  const [blooming, setBlooming] = useState(false);
+  const [sparkling, setSparkling] = useState(false);
 
   useEffect(() => {
-    // Only play full preloader once per session unless reloaded
-    const tBloom = setTimeout(() => setBlooming(true), 1000);
-    const tHide = setTimeout(() => setVisible(false), 1650);
+    const tSparkle = setTimeout(() => setSparkling(true), 1000);
+    const tHide = setTimeout(() => setVisible(false), 1750);
     return () => {
-      clearTimeout(tBloom);
+      clearTimeout(tSparkle);
       clearTimeout(tHide);
     };
   }, []);
 
-  // Logo dimensions in preloader: height 68px -> width ~176px
-  const logoHeight = 68;
+  const logoHeight = 64;
   const logoWidth = Math.round(logoHeight * (1503 / 579));
 
   return (
@@ -49,53 +60,27 @@ export function Preloader() {
           >
             <ZeriseLogo height={logoHeight} />
 
-            {/* Exact i-dot overlay: center (56.4%, 9.2%) */}
+            {/* Tight 4-point golden star sparkle strictly on the `i`-dot (56.4%, 9.2%) */}
             <div
               className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
               style={{ left: "56.4%", top: "9.2%" }}
             >
-              {/* Wide radiant spreading gold bloom (1.0s - 1.5s) */}
-              <motion.span
-                initial={{ scale: 0.4, opacity: 0 }}
+              <motion.div
+                initial={{ opacity: 0, scale: 0.3, rotate: 0 }}
                 animate={
-                  blooming
-                    ? { scale: [0.4, 24, 38], opacity: [0, 0.45, 0] }
-                    : { scale: 0.4, opacity: 0 }
+                  sparkling
+                    ? {
+                        opacity: [0, 1, 0.9, 1, 0],
+                        scale: [0.3, 1.35, 0.95, 1.25, 0.4],
+                        rotate: [0, 45, 90],
+                      }
+                    : { opacity: 0, scale: 0.3, rotate: 0 }
                 }
-                transition={{ duration: 0.55, ease: "easeOut" }}
-                className="absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#D4AF37]"
-                style={{
-                  boxShadow:
-                    "0 0 60px 24px rgba(212, 175, 55, 0.55), 0 0 140px 60px rgba(212, 175, 55, 0.30)",
-                }}
-              />
-
-              {/* Secondary crisp gold ring */}
-              <motion.span
-                initial={{ scale: 0.8, opacity: 0 }}
-                animate={
-                  blooming
-                    ? { scale: [0.8, 8], opacity: [0, 0.75, 0] }
-                    : { scale: 0.8, opacity: 0 }
-                }
-                transition={{ duration: 0.5, ease: "easeOut" }}
-                className="absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#D4AF37]"
-              />
-
-              {/* Core Solid Gold (#D4AF37) i-dot */}
-              <motion.span
-                initial={{ opacity: 0, scale: 0.8 }}
-                animate={
-                  blooming
-                    ? { opacity: 1, scale: 1.15 }
-                    : { opacity: 0, scale: 0.8 }
-                }
-                transition={{ duration: 0.25, ease: "easeOut" }}
-                className="block h-[9px] w-[9px] rounded-full bg-[#D4AF37]"
-                style={{
-                  boxShadow: "0 0 18px 6px rgba(212, 175, 55, 0.85)",
-                }}
-              />
+                transition={{ duration: 0.7, ease: "easeInOut" }}
+                className="flex h-5 w-5 items-center justify-center"
+              >
+                <FourPointSparkle className="h-5 w-5 drop-shadow-[0_0_6px_rgba(212,175,55,0.85)]" />
+              </motion.div>
             </div>
           </motion.div>
         </motion.div>
@@ -105,25 +90,26 @@ export function Preloader() {
 }
 
 /**
- * Compact shining gold `i`-dot loading indicator for AI Virtual Try-On processing.
+ * Compact golden `i`-dot sparkle loader for AI Virtual Try-On processing.
  */
-export function GoldDotLoader({ label = "Draping your look..." }: { label?: string }) {
+export function GoldDotLoader({
+  label = "Draping your look...",
+}: {
+  label?: string;
+}) {
   return (
-    <div className="flex flex-col items-center justify-center gap-5 py-8">
-      <div className="relative flex h-12 w-12 items-center justify-center">
-        <motion.span
-          animate={{ scale: [1, 3.2, 1], opacity: [0.65, 0, 0.65] }}
-          transition={{ duration: 1.4, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute h-4 w-4 rounded-full bg-[#D4AF37]"
-          style={{ boxShadow: "0 0 28px 10px rgba(212, 175, 55, 0.5)" }}
-        />
-        <motion.span
-          animate={{ scale: [1, 1.25, 1] }}
-          transition={{ duration: 1.4, repeat: Infinity, ease: "easeInOut" }}
-          className="relative h-3.5 w-3.5 rounded-full bg-[#D4AF37]"
-          style={{ boxShadow: "0 0 14px 4px rgba(212, 175, 55, 0.8)" }}
-        />
-      </div>
+    <div className="flex flex-col items-center justify-center gap-4 py-8">
+      <motion.div
+        animate={{
+          scale: [0.85, 1.25, 0.85],
+          rotate: [0, 90, 180],
+          opacity: [0.75, 1, 0.75],
+        }}
+        transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
+        className="flex h-8 w-8 items-center justify-center"
+      >
+        <FourPointSparkle className="h-7 w-7 drop-shadow-[0_0_8px_rgba(212,175,55,0.75)]" />
+      </motion.div>
       {label && (
         <p className="text-xs uppercase tracking-[0.22em] text-[var(--muted)]">
           {label}

@@ -1,19 +1,64 @@
 export type ProductType = "affiliate" | "resell";
 export type AffiliatePlatform = "myntra" | "meesho";
 
+export const CATEGORIES = [
+  "All",
+  "Shirts",
+  "Kurtas",
+  "Oversized Tees",
+  "T-Shirts",
+  "Cargos",
+  "Trousers",
+  "Jackets",
+  "Hoodies",
+  "Co-ords",
+  "Accessories",
+] as const;
+
+export type CategoryLabel = (typeof CATEGORIES)[number];
+
+export function categoryToSlug(label: string): string {
+  return label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+}
+
+export function slugToCategory(slug: string): string {
+  const s = slug.toLowerCase();
+  if (s === "all") return "All";
+  if (s === "curated-picks") return "Curated Picks";
+  if (s === "zerise-products") return "Zérise Products";
+  const found = CATEGORIES.find((c) => categoryToSlug(c) === s);
+  return found ?? slug.replace(/-/g, " ");
+}
+
 export interface Product {
   id: string;
   product_code: string; // e.g. 'ZR-001'
   product_type: ProductType;
   platform: AffiliatePlatform | null;
   title: string;
+  caption: string | null;
   description: string | null;
+  category: string;
+  sub_category: string | null;
+  gender: string | null;
+  fit_type: string | null;
+  fabric: string | null;
+  color_tag: string | null;
+  occasion: string | null;
+  care_instructions: string | null;
+  shipping_note: string | null;
+  highlights: string[];
   original_price: number;
   discounted_price: number;
   image_urls: string[];
   sizes: string[];
   affiliate_url: string | null;
   tryon_enabled: boolean;
+  is_featured: boolean;
+  is_new_drop: boolean;
   buy_clicks: number;
   tryon_count: number;
   is_active: boolean;

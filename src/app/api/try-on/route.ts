@@ -171,7 +171,10 @@ export async function POST(req: NextRequest) {
       if (profile) {
         const usedToday =
           profile.last_reset_date === istToday ? profile.daily_tries_used : 0;
-        const totalLimit = (profile.daily_limit || 10) + (profile.bonus_tries || 0);
+        const totalLimit =
+          (profile.daily_limit || 10) +
+          (profile.bonus_credits || 0) +
+          (profile.bonus_tries || 0);
 
         if (usedToday >= totalLimit) {
           return NextResponse.json(

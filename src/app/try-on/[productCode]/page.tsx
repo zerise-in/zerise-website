@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { DEMO_PRODUCTS } from "@/data/demoProducts";
 import { createClient } from "@/lib/supabase/server";
 import { Product } from "@/types/product";
 import { TryOnStudio } from "@/components/TryOnStudio";
@@ -13,9 +12,7 @@ async function TryOnLoader({
   const { productCode } = await params;
   const code = decodeURIComponent(productCode).toUpperCase();
 
-  let product: Product | undefined = DEMO_PRODUCTS.find(
-    (p) => p.product_code.toUpperCase() === code
-  );
+  let product: Product | null = null;
   let whatsappNumber =
     process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "919188631390";
 
@@ -30,6 +27,7 @@ async function TryOnLoader({
           .from("products")
           .select("*")
           .eq("product_code", code)
+          .eq("is_active", true)
           .maybeSingle(),
         supabase
           .from("site_settings")
@@ -42,7 +40,7 @@ async function TryOnLoader({
       if (settings?.whatsapp_number) whatsappNumber = settings.whatsapp_number;
     }
   } catch {
-    // Fallback to DEMO_PRODUCTS
+    product = null;
   }
 
   if (!product) {

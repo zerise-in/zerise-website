@@ -4,6 +4,9 @@
   --bg: #ffffff;
   --fg: #0a0a0a;
   --surface: #ffffff;
+  --glass-bg: rgba(255, 255, 255, 0.68);
+  --glass-border: rgba(255, 255, 255, 0.78);
+  --glass-hairline: rgba(0, 0, 0, 0.08);
   --border: #e5e5e5;
   --muted: #666666;
   --gold: #d4af37;
@@ -13,34 +16,63 @@ html.dark {
   --bg: #0a0a0a;
   --fg: #ffffff;
   --surface: #111111;
+  --glass-bg: rgba(20, 20, 22, 0.68);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-hairline: rgba(255, 255, 255, 0.08);
   --border: #222222;
   --muted: #a3a3a3;
   --gold: #d4af37;
 }
 
-html {
-  background-color: var(--bg);
-  color: var(--fg);
-  scroll-behavior: smooth;
-}
-
+html,
 body {
   background-color: var(--bg);
   color: var(--fg);
   font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   transition: background-color 200ms ease, color 200ms ease;
   overflow-x: hidden;
+  max-width: 100vw;
+  scroll-behavior: smooth;
 }
 
-/* Smooth 200ms theme transitions on surfaces and borders */
+/* True Apple iOS Liquid Glass Surface */
+.liquid-glass {
+  background-color: var(--glass-bg);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 8px 32px rgba(0, 0, 0, 0.08),
+    0 0 0 1px var(--glass-hairline);
+}
+
+html.dark .liquid-glass {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 8px 32px rgba(0, 0, 0, 0.45),
+    0 0 0 1px var(--glass-hairline);
+}
+
 .theme-transition {
   transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
 }
 
-/* Hide scrollbars on horizontal image carousels */
+/* Safe area helpers for mobile notches & bottom home bars */
+.pb-safe {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+/* Hide scrollbars on horizontal carousels */
+.scrollbar-hide::-webkit-scrollbar,
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+.scrollbar-hide,
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;

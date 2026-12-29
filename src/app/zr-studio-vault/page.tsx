@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   ArrowDown,
   ArrowUp,
@@ -21,17 +22,28 @@ import {
   X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { Product, ProductType, AffiliatePlatform, SiteSettings } from "@/types/product";
+import {
+  CATEGORIES,
+  Product,
+  ProductType,
+  AffiliatePlatform,
+  SiteSettings,
+} from "@/types/product";
 import { TactileButton } from "@/components/TactileButton";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 
 const ADMIN_EMAILS = ["shanmaxshaji@gmail.com", "zerise.in@gmail.com"];
 const ALL_SIZES = ["XS", "S", "M", "L", "XL", "XXL", "Free Size"];
+const CATEGORY_OPTIONS = CATEGORIES.filter((c) => c !== "All");
+const GENDER_OPTIONS = ["Men", "Women", "Unisex"];
+const FIT_OPTIONS = ["Oversized", "Relaxed", "Boxy", "Regular", "Slim"];
+const OCCASION_OPTIONS = ["Casual", "Streetwear", "Festive", "Formal", "Party"];
 
 interface ProfileRow {
   id: string;
   email: string | null;
   referral_code: string;
+  referral_claimed: boolean;
   referral_count: number;
   verified_purchases: number;
   daily_tries_used: number;
@@ -53,6 +65,7 @@ function getNextBrandCode(products: Product[]): string {
 }
 
 export default function AdminVaultPage() {
+  const router = useRouter();
   const supabase = createClient();
 
   const [authLoading, setAuthLoading] = useState(true);
@@ -73,17 +86,32 @@ export default function AdminVaultPage() {
     is_tryon_enabled: true,
   });
 
-  // Product Form State
+  // V2 Product Form State (17 Fields)
   const [editingId, setEditingId] = useState<string | null>(null);
   const [productType, setProductType] = useState<ProductType>("affiliate");
   const [platform, setPlatform] = useState<AffiliatePlatform>("myntra");
   const [productCode, setProductCode] = useState("ZR-001");
   const [title, setTitle] = useState("");
+  const [caption, setCaption] = useState("");
+  const [category, setCategory] = useState<string>("Shirts");
+  const [subCategory, setSubCategory] = useState("");
+  const [gender, setGender] = useState("Unisex");
+  const [fitType, setFitType] = useState("Oversized");
+  const [fabric, setFabric] = useState("");
+  const [colorTag, setColorTag] = useState("");
+  const [occasion, setOccasion] = useState("Casual");
+  const [careInstructions, setCareInstructions] = useState("");
+  const [shippingNote, setShippingNote] = useState("");
   const [description, setDescription] = useState("");
+  const [highlightsText, setHighlightsText] = useState("");
   const [originalPrice, setOriginalPrice] = useState("");
   const [discountedPrice, setDiscountedPrice] = useState("");
   const [affiliateUrl, setAffiliateUrl] = useState("");
   const [sizes, setSizes] = useState<string[]>(["S", "M", "L", "XL"]);
+  const [isFeatured, setIsFeatured] = useState(false);
+  const [isNewDrop, setIsNewDrop] = useState(true);
+  const [tryonEnabled, setTryonEnabled] = useState(true);
+  const [isActive, setIsActive] = useState(true);
   const [imageUrls, setImageUrls] = useState<string[]>([]);
   const [manualImageText, setManualImageText] = useState("");
   const [extracting, setExtracting] = useState(false);
@@ -94,6 +122,7 @@ export default function AdminVaultPage() {
   // Catalog Search & Filter
   const [catalogSearch, setCatalogSearch] = useState("");
   const [catalogFilter, setCatalogFilter] = useState<"all" | ProductType>("all");
+  const [catalogCategoryFilter, setCatalogCategoryFilter] = useState("All");
 
   // Settings Save State
   const [savingSettings, setSavingSettings] = useState(false);
@@ -111,7 +140,7 @@ export default function AdminVaultPage() {
       supabase
         .from("profiles")
         .select(
-          "id, email, referral_code, referral_count, verified_purchases, daily_tries_used, last_login_date"
+          "id, email, referral_code, referral_claimed, referral_count, verified_purchases, daily_tries_used, last_login_date"
         )
         .order("referral_count", { ascending: false }),
       supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),
@@ -136,24 +165,19 @@ export default function AdminVaultPage() {
       } = await supabase.auth.getUser();
       const email = user?.email ?? null;
       setUserEmail(email);
+
+      if (email && !ADMIN_EMAILS.includes(email.toLowerCase())) {
+        // Strict isolation: immediately redirect unauthorized logged-in users to /
+        router.replace("/");
+        return;
+      }
+
       if (email && ADMIN_EMAILS.includes(email.toLowerCase())) {
         await loadAllData();
       }
       setAuthLoading(false);
     })();
-  }, [supabase, loadAllData]);
-
-  // Auth Handlers
-  const handleAdminGoogleLogin = async () => {
-    setAuthMsg(null);
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback?next=/zr-studio-vault`,
-      },
-    });
-    if (error) setAuthMsg(error.message);
-  };
+  }, [supabase, loadAllData, router]);
 
   const handleSendAdminOtp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -191,9 +215,12 @@ export default function AdminVaultPage() {
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      setUserEmail(user?.email ?? null);
-      if (user?.email && ADMIN_EMAILS.includes(user.email.toLowerCase())) {
+      const email = user?.email ?? null;
+      setUserEmail(email);
+      if (email && ADMIN_EMAILS.includes(email.toLowerCase())) {
         await loadAllData();
+      } else {
+        router.replace("/");
       }
     }
   };
@@ -203,7 +230,6 @@ export default function AdminVaultPage() {
     setUserEmail(null);
   };
 
-  // URL Image Extractor
   const handleExtractFromUrl = async () => {
     if (!affiliateUrl.trim()) return;
     setExtracting(true);
@@ -271,11 +297,26 @@ export default function AdminVaultPage() {
     setEditingId(null);
     setProductCode(getNextBrandCode(nextList));
     setTitle("");
+    setCaption("");
+    setCategory("Shirts");
+    setSubCategory("");
+    setGender("Unisex");
+    setFitType("Oversized");
+    setFabric("");
+    setColorTag("");
+    setOccasion("Casual");
+    setCareInstructions("");
+    setShippingNote("");
     setDescription("");
+    setHighlightsText("");
     setOriginalPrice("");
     setDiscountedPrice("");
     setAffiliateUrl("");
     setSizes(["S", "M", "L", "XL"]);
+    setIsFeatured(false);
+    setIsNewDrop(true);
+    setTryonEnabled(true);
+    setIsActive(true);
     setImageUrls([]);
     setManualImageText("");
     setExtractMsg(null);
@@ -288,19 +329,37 @@ export default function AdminVaultPage() {
 
     const orig = parseInt(originalPrice, 10) || 0;
     const disc = parseInt(discountedPrice, 10) || 0;
+    const highlights = highlightsText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
 
     const payload = {
       product_code: productCode.trim().toUpperCase(),
       product_type: productType,
       platform: productType === "affiliate" ? platform : null,
       title: title.trim(),
+      caption: caption.trim() || null,
+      category,
+      sub_category: subCategory.trim() || null,
+      gender,
+      fit_type: fitType,
+      fabric: fabric.trim() || null,
+      color_tag: colorTag.trim() || null,
+      occasion,
+      care_instructions: careInstructions.trim() || null,
+      shipping_note: shippingNote.trim() || null,
       description: description.trim() || null,
+      highlights,
       original_price: orig,
       discounted_price: disc,
       image_urls: imageUrls,
-      sizes: productType === "affiliate" ? sizes : [],
+      sizes,
       affiliate_url: productType === "affiliate" ? affiliateUrl.trim() || null : null,
-      is_active: true,
+      is_featured: isFeatured,
+      is_new_drop: isNewDrop,
+      tryon_enabled: tryonEnabled,
+      is_active: isActive,
     };
 
     try {
@@ -333,11 +392,26 @@ export default function AdminVaultPage() {
     setPlatform(p.platform ?? "myntra");
     setProductCode(p.product_code);
     setTitle(p.title);
+    setCaption(p.caption ?? "");
+    setCategory(p.category || "Shirts");
+    setSubCategory(p.sub_category ?? "");
+    setGender(p.gender ?? "Unisex");
+    setFitType(p.fit_type ?? "Oversized");
+    setFabric(p.fabric ?? "");
+    setColorTag(p.color_tag ?? "");
+    setOccasion(p.occasion ?? "Casual");
+    setCareInstructions(p.care_instructions ?? "");
+    setShippingNote(p.shipping_note ?? "");
     setDescription(p.description ?? "");
+    setHighlightsText((p.highlights ?? []).join("\n"));
     setOriginalPrice(String(p.original_price));
     setDiscountedPrice(String(p.discounted_price));
     setAffiliateUrl(p.affiliate_url ?? "");
     setSizes(p.sizes ?? []);
+    setIsFeatured(Boolean(p.is_featured));
+    setIsNewDrop(p.is_new_drop ?? true);
+    setTryonEnabled(p.tryon_enabled ?? true);
+    setIsActive(p.is_active ?? true);
     setImageUrls(p.image_urls ?? []);
     setProductMsg(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -394,13 +468,19 @@ export default function AdminVaultPage() {
       if (catalogFilter !== "all" && p.product_type !== catalogFilter) {
         return false;
       }
+      if (
+        catalogCategoryFilter !== "All" &&
+        p.category !== catalogCategoryFilter
+      ) {
+        return false;
+      }
       if (!q) return true;
       return (
         p.product_code.toLowerCase().includes(q) ||
         p.title.toLowerCase().includes(q)
       );
     });
-  }, [products, catalogSearch, catalogFilter]);
+  }, [products, catalogSearch, catalogFilter, catalogCategoryFilter]);
 
   const [todayDate, setTodayDate] = useState("");
   useEffect(() => {
@@ -417,8 +497,42 @@ export default function AdminVaultPage() {
     const affiliateClicks = products
       .filter((p) => p.product_type === "affiliate")
       .reduce((acc, p) => acc + (p.buy_clicks || 0), 0);
-    return { loggedInToday, whatsappClicks, affiliateClicks };
+    const activeCount = products.filter((p) => p.is_active).length;
+
+    const topProducts = [...products]
+      .sort(
+        (a, b) =>
+          (b.buy_clicks || 0) +
+          (b.tryon_count || 0) -
+          ((a.buy_clicks || 0) + (a.tryon_count || 0))
+      )
+      .slice(0, 6);
+
+    return {
+      loggedInToday,
+      totalRegistered: profiles.length,
+      whatsappClicks,
+      affiliateClicks,
+      activeCount,
+      topProducts,
+    };
   }, [profiles, products, todayDate]);
+
+  // Gold SVG curve points from real top products
+  const chartPoints = useMemo(() => {
+    const vals = analytics.topProducts.map(
+      (p) => (p.buy_clicks || 0) + (p.tryon_count || 0)
+    );
+    if (vals.length === 0) return "";
+    const maxVal = Math.max(...vals, 1);
+    return vals
+      .map((v, i) => {
+        const x = vals.length === 1 ? 150 : (i / (vals.length - 1)) * 300;
+        const y = 72 - (v / maxVal) * 58;
+        return `${x},${y}`;
+      })
+      .join(" ");
+  }, [analytics.topProducts]);
 
   if (authLoading) {
     return (
@@ -432,21 +546,21 @@ export default function AdminVaultPage() {
 
   if (!userEmail) {
     return (
-      <main className="mx-auto w-full max-w-md px-4 py-16 sm:px-6">
+      <main className="mx-auto w-full max-w-md px-4 py-14 sm:px-6">
         <div className="flex items-center gap-2 text-[#D4AF37]">
           <Lock className="h-4 w-4" />
           <span className="text-[11px] font-semibold uppercase tracking-[0.28em]">
-            Restricted Access
+            Restricted Dual-Admin Access
           </span>
         </div>
-        <h1 className="mt-3 text-3xl font-light tracking-tight text-[var(--fg)]">
+        <h1 className="mt-2 text-3xl font-light tracking-tight text-[var(--fg)]">
           Zérise Studio Vault
         </h1>
         <p className="mt-2 text-xs text-[var(--muted)]">
-          Admin command center locked to authorized Zérise founder accounts.
+          Locked exclusively to authorized Zérise founder accounts.
         </p>
 
-        <div className="theme-transition mt-8 border border-[var(--border)] bg-[var(--surface)] p-6">
+        <div className="liquid-glass mt-7 rounded-3xl p-6">
           <GoogleSignInButton
             fallbackRedirectPath="/zr-studio-vault"
             label="Admin Sign In with Google"
@@ -455,9 +569,11 @@ export default function AdminVaultPage() {
                 data: { user },
               } = await supabase.auth.getUser();
               const email = user?.email ?? null;
-              setUserEmail(email);
               if (email && ADMIN_EMAILS.includes(email.toLowerCase())) {
+                setUserEmail(email);
                 await loadAllData();
+              } else {
+                router.replace("/");
               }
             }}
             onError={(msg) => setAuthMsg(msg)}
@@ -479,11 +595,11 @@ export default function AdminVaultPage() {
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
                 placeholder="admin@zerise.in"
-                className="w-full border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm text-[var(--fg)] focus:outline-none"
+                className="min-h-[46px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3.5 text-sm text-[var(--fg)] focus:outline-none"
               />
               <TactileButton
                 type="submit"
-                className="w-full border border-[var(--border)] bg-[var(--bg)] px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--fg)] hover:border-[#D4AF37]"
+                className="min-h-[46px] w-full rounded-full border border-[var(--border)] bg-[var(--bg)]/70 px-4 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--fg)] hover:border-[#D4AF37]"
               >
                 Send Admin Code
               </TactileButton>
@@ -496,62 +612,47 @@ export default function AdminVaultPage() {
                 value={otpCode}
                 onChange={(e) => setOtpCode(e.target.value)}
                 placeholder="Enter 6-digit code"
-                className="w-full border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-center font-mono text-sm tracking-[0.25em] text-[var(--fg)] focus:outline-none"
+                className="min-h-[46px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 text-center font-mono text-sm tracking-[0.25em] text-[var(--fg)] focus:outline-none"
               />
               <TactileButton
                 type="submit"
-                className="w-full bg-[var(--fg)] px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--bg)]"
+                className="min-h-[46px] w-full rounded-full bg-[var(--fg)] px-4 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--bg)]"
               >
                 Unlock Vault
               </TactileButton>
             </form>
           )}
 
-          {authMsg && <p className="mt-4 text-xs text-[var(--muted)]">{authMsg}</p>}
+          {authMsg && (
+            <p className="mt-4 text-xs text-[var(--muted)]">{authMsg}</p>
+          )}
         </div>
       </main>
     );
   }
 
-  if (!isAdmin) {
-    return (
-      <main className="mx-auto w-full max-w-md px-4 py-20 text-center">
-        <Lock className="mx-auto h-6 w-6 text-[#D4AF37]" />
-        <h1 className="mt-4 text-xl font-medium text-[var(--fg)]">
-          Access Denied
-        </h1>
-        <p className="mt-2 text-xs text-[var(--muted)]">
-          Signed in as <span className="text-[var(--fg)]">{userEmail}</span>. Only authorized Zérise admin accounts can access `/zr-studio-vault`.
-        </p>
-        <TactileButton
-          type="button"
-          onClick={handleSignOut}
-          className="mt-6 border border-[var(--border)] px-5 py-2.5 text-xs uppercase tracking-wider text-[var(--fg)]"
-        >
-          Sign Out
-        </TactileButton>
-      </main>
-    );
-  }
+  if (!isAdmin) return null;
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
+    <main className="mx-auto w-full max-w-[1280px] px-3 pb-28 pt-6 sm:px-6 sm:pb-16">
       {/* Header */}
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)] pb-5">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-[#D4AF37]">
-            Admin Command Center
+            Liquid Glass Bento Vault
           </p>
           <h1 className="mt-1 text-2xl font-light tracking-tight text-[var(--fg)]">
             Zérise Studio Vault
           </h1>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-xs text-[var(--muted)]">{userEmail}</span>
+          <span className="hidden text-xs text-[var(--muted)] sm:inline">
+            {userEmail}
+          </span>
           <TactileButton
             type="button"
             onClick={handleSignOut}
-            className="flex items-center gap-1.5 border border-[var(--border)] px-3 py-1.5 text-[11px] uppercase tracking-wider text-[var(--fg)]"
+            className="liquid-glass flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-[11px] uppercase tracking-wider text-[var(--fg)]"
           >
             <LogOut className="h-3.5 w-3.5" />
             <span>Exit</span>
@@ -559,12 +660,12 @@ export default function AdminVaultPage() {
         </div>
       </div>
 
-      {/* Navigation Tabs */}
-      <div className="mb-8 flex flex-wrap gap-2">
+      {/* Desktop Tabs */}
+      <div className="mb-7 hidden flex-wrap gap-2.5 sm:flex">
         {(
           [
-            { id: "analytics", label: "01 • Analytics", icon: BarChart3 },
-            { id: "products", label: "02 • Product Manager", icon: Package },
+            { id: "analytics", label: "01 • Performance", icon: BarChart3 },
+            { id: "products", label: "02 • Product Studio", icon: Package },
             { id: "settings", label: "03 • Global Settings", icon: Settings },
           ] as const
         ).map((tab) => {
@@ -575,10 +676,10 @@ export default function AdminVaultPage() {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.16em] ${
+              className={`flex min-h-[44px] items-center gap-2 rounded-full px-5 text-xs font-semibold uppercase tracking-[0.16em] ${
                 active
-                  ? "bg-[var(--fg)] text-[var(--bg)]"
-                  : "border border-[var(--border)] bg-[var(--surface)] text-[var(--fg)] hover:border-[#D4AF37]"
+                  ? "bg-[#D4AF37] text-[#0A0A0A]"
+                  : "liquid-glass text-[var(--fg)] hover:border-[#D4AF37]"
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -590,22 +691,21 @@ export default function AdminVaultPage() {
 
       {/* TAB 01: ANALYTICS */}
       {activeTab === "analytics" && (
-        <div className="space-y-8">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 sm:gap-4">
             {[
-              { label: "Users Logged In Today", value: analytics.loggedInToday },
+              { label: "Logged In Today", value: analytics.loggedInToday },
+              { label: "Registered Users", value: analytics.totalRegistered },
               {
                 label: "Try-Ons Today / Cap",
                 value: `${settings.global_tryons_today} / ${settings.global_daily_tryon_cap}`,
               },
-              { label: "WhatsApp Inquiries", value: analytics.whatsappClicks },
               { label: "Affiliate Clicks", value: analytics.affiliateClicks },
+              { label: "WhatsApp Inquiries", value: analytics.whatsappClicks },
+              { label: "Active Real Products", value: analytics.activeCount },
             ].map((stat) => (
-              <div
-                key={stat.label}
-                className="theme-transition border border-[var(--border)] bg-[var(--surface)] p-5"
-              >
-                <p className="text-[10px] uppercase tracking-[0.2em] text-[var(--muted)]">
+              <div key={stat.label} className="liquid-glass rounded-2xl p-4 sm:p-5">
+                <p className="text-[10px] uppercase tracking-[0.18em] text-[var(--muted)]">
                   {stat.label}
                 </p>
                 <p className="mt-2 text-2xl font-light text-[var(--fg)]">
@@ -615,22 +715,92 @@ export default function AdminVaultPage() {
             ))}
           </div>
 
+          {/* Gold Engagement Curve + Top Products */}
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            <section className="liquid-glass rounded-3xl p-5 lg:col-span-5">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">
+                Real Engagement Curve
+              </p>
+              <h2 className="mt-1 text-sm font-medium text-[var(--fg)]">
+                Clicks &amp; Try-Ons Across Top Drops
+              </h2>
+              {chartPoints ? (
+                <svg
+                  viewBox="0 0 300 80"
+                  className="mt-4 h-24 w-full overflow-visible"
+                >
+                  <polyline
+                    fill="none"
+                    stroke="#D4AF37"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    points={chartPoints}
+                  />
+                </svg>
+              ) : (
+                <p className="mt-8 text-xs text-[var(--muted)]">
+                  No real product interactions yet.
+                </p>
+              )}
+            </section>
+
+            <section className="liquid-glass rounded-3xl p-5 lg:col-span-7">
+              <h2 className="text-sm font-medium text-[var(--fg)]">
+                Top-Performing Products
+              </h2>
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[var(--border)] text-[10px] uppercase tracking-[0.16em] text-[var(--muted)]">
+                      <th className="py-2 pr-3">Code</th>
+                      <th className="py-2 px-3">Title</th>
+                      <th className="py-2 px-3">Clicks</th>
+                      <th className="py-2 pl-3">Try-Ons</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {analytics.topProducts.map((tp) => (
+                      <tr key={tp.id} className="border-b border-[var(--border)]">
+                        <td className="py-2 pr-3 font-mono font-semibold text-[#D4AF37]">
+                          {tp.product_code}
+                        </td>
+                        <td className="py-2 px-3 text-[var(--fg)]">{tp.title}</td>
+                        <td className="py-2 px-3 text-[var(--fg)]">
+                          {tp.buy_clicks || 0}
+                        </td>
+                        <td className="py-2 pl-3 text-[var(--fg)]">
+                          {tp.tryon_count || 0}
+                        </td>
+                      </tr>
+                    ))}
+                    {analytics.topProducts.length === 0 && (
+                      <tr>
+                        <td colSpan={4} className="py-6 text-center text-[var(--muted)]">
+                          No real products yet.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
           {/* Referral Leaderboard & Verified Purchases */}
-          <section className="theme-transition border border-[var(--border)] bg-[var(--surface)] p-6">
+          <section className="liquid-glass rounded-3xl p-5 sm:p-6">
             <h2 className="text-sm font-medium text-[var(--fg)]">
-              Referral Leaderboard &amp; Verified Purchases (VIP Unlock)
+              Referral Leaderboard &amp; Verified Purchases
             </h2>
-            <p className="mt-1 text-xs text-[var(--muted)]">
-              Users with 5+ referrals are highlighted in gold. Flip verified purchases to grant VIP status.
-            </p>
             <div className="mt-4 overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-[var(--border)] text-[10px] uppercase tracking-[0.18em] text-[var(--muted)]">
                     <th className="py-2.5 pr-4">Email</th>
-                    <th className="py-2.5 px-3">Ref Code</th>
+                    <th className="py-2.5 px-3">Code</th>
                     <th className="py-2.5 px-3">Referrals</th>
-                    <th className="py-2.5 px-3">Verified Purchases</th>
+                    <th className="py-2.5 px-3">Claimed +5</th>
+                    <th className="py-2.5 px-3">Verified</th>
                     <th className="py-2.5 pl-3 text-right">Action</th>
                   </tr>
                 </thead>
@@ -643,17 +813,11 @@ export default function AdminVaultPage() {
                       <td className="py-2.5 px-3 font-mono text-[var(--muted)]">
                         {p.referral_code}
                       </td>
-                      <td className="py-2.5 px-3">
-                        <span
-                          className={
-                            p.referral_count >= 5
-                              ? "font-semibold text-[#D4AF37]"
-                              : "text-[var(--fg)]"
-                          }
-                        >
-                          {p.referral_count}
-                          {p.referral_count >= 5 ? " ★" : ""}
-                        </span>
+                      <td className="py-2.5 px-3 text-[#D4AF37]">
+                        {p.referral_count}
+                      </td>
+                      <td className="py-2.5 px-3 text-[var(--muted)]">
+                        {p.referral_claimed ? "Yes" : "No"}
                       </td>
                       <td className="py-2.5 px-3 text-[var(--fg)]">
                         {p.verified_purchases} / 2
@@ -662,13 +826,20 @@ export default function AdminVaultPage() {
                         <TactileButton
                           type="button"
                           onClick={() => handleIncrementVerifiedPurchase(p)}
-                          className="border border-[var(--border)] px-2.5 py-1 text-[10px] uppercase tracking-wider text-[var(--fg)] hover:border-[#D4AF37]"
+                          className="min-h-[36px] rounded-full border border-[var(--border)] px-3 text-[10px] uppercase tracking-wider text-[var(--fg)] hover:border-[#D4AF37]"
                         >
-                          +1 Verified Sale
+                          +1 Sale
                         </TactileButton>
                       </td>
                     </tr>
                   ))}
+                  {profiles.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="py-6 text-center text-[var(--muted)]">
+                        No registered users yet.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
@@ -678,34 +849,34 @@ export default function AdminVaultPage() {
 
       {/* TAB 02: PRODUCT MANAGER */}
       {activeTab === "products" && (
-        <div className="space-y-10">
+        <div className="space-y-8">
           <form
             onSubmit={handleSaveProduct}
-            className="theme-transition border border-[var(--border)] bg-[var(--surface)] p-6"
+            className="liquid-glass rounded-3xl p-4 sm:p-6"
           >
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
               <div className="flex flex-wrap gap-2">
                 <TactileButton
                   type="button"
                   onClick={() => setProductType("affiliate")}
-                  className={`px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] ${
+                  className={`min-h-[44px] rounded-full px-4 text-xs font-semibold uppercase tracking-[0.14em] ${
                     productType === "affiliate"
                       ? "bg-[var(--fg)] text-[var(--bg)]"
                       : "border border-[var(--border)] text-[var(--fg)]"
                   }`}
                 >
-                  + Add Curated Pick (Affiliate)
+                  + Curated Pick (Myntra/Meesho)
                 </TactileButton>
                 <TactileButton
                   type="button"
                   onClick={() => setProductType("resell")}
-                  className={`px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] ${
+                  className={`min-h-[44px] rounded-full px-4 text-xs font-semibold uppercase tracking-[0.14em] ${
                     productType === "resell"
                       ? "bg-[#D4AF37] text-[#0A0A0A]"
                       : "border border-[var(--border)] text-[var(--fg)]"
                   }`}
                 >
-                  + Add Zérise Product (Resell)
+                  + Zérise Product (Resell)
                 </TactileButton>
               </div>
 
@@ -713,121 +884,181 @@ export default function AdminVaultPage() {
                 <button
                   type="button"
                   onClick={() => resetForm()}
-                  className="text-xs uppercase tracking-wider text-[var(--muted)] underline"
+                  className="text-xs uppercase tracking-wider text-[#D4AF37] underline"
                 >
                   Cancel Edit
                 </button>
               )}
             </div>
 
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-              {/* Brand Code */}
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              {/* 1. Brand Code */}
               <div>
-                <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-                  Brand Code (Auto-Generated)
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                  Brand Code (ZR-XXX)
                 </label>
                 <input
                   type="text"
                   required
                   value={productCode}
                   onChange={(e) => setProductCode(e.target.value.toUpperCase())}
-                  className="w-full border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 font-mono text-sm text-[var(--fg)] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 font-mono text-sm text-[var(--fg)] focus:outline-none"
                 />
               </div>
 
-              {/* Platform (Affiliate Only) */}
-              {productType === "affiliate" ? (
-                <div>
-                  <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-                    Platform (Myntra / Meesho Only)
-                  </label>
-                  <div className="flex gap-2">
-                    {(["myntra", "meesho"] as const).map((pl) => (
-                      <TactileButton
-                        key={pl}
-                        type="button"
-                        onClick={() => setPlatform(pl)}
-                        className={`flex-1 py-2.5 text-xs font-semibold uppercase tracking-[0.18em] ${
-                          platform === pl
-                            ? "border border-[var(--fg)] bg-[var(--fg)] text-[var(--bg)]"
-                            : "border border-[var(--border)] text-[var(--fg)]"
-                        }`}
-                      >
-                        {pl}
-                      </TactileButton>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <div className="flex items-end pb-2 text-xs text-[#D4AF37]">
-                  Auto-wires {productCode} &amp; discounted price to Order on WhatsApp.
-                </div>
-              )}
+              {/* 4. Category Label */}
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                  Category Label
+                </label>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/80 px-3 text-sm text-[var(--fg)] focus:outline-none"
+                >
+                  {CATEGORY_OPTIONS.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-              {/* Affiliate URL + Hybrid Extractor */}
-              {productType === "affiliate" && (
-                <div className="md:col-span-2">
-                  <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-                    Myntra / Meesho Product URL (Auto-Extracts Images)
-                  </label>
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <div className="flex flex-1 items-center border border-[var(--border)] bg-[var(--bg)] px-3">
-                      <Link2 className="h-4 w-4 text-[var(--muted)]" />
-                      <input
-                        type="url"
-                        value={affiliateUrl}
-                        onChange={(e) => setAffiliateUrl(e.target.value)}
-                        placeholder="https://www.myntra.com/..."
-                        className="w-full bg-transparent px-2.5 py-2.5 text-sm text-[var(--fg)] focus:outline-none"
-                      />
-                    </div>
-                    <TactileButton
-                      type="button"
-                      disabled={extracting}
-                      onClick={handleExtractFromUrl}
-                      className="border border-[#D4AF37] px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#D4AF37]"
-                    >
-                      {extracting ? "Extracting..." : "Extract Images"}
-                    </TactileButton>
-                  </div>
-                  {extractMsg && (
-                    <p className="mt-1.5 text-xs text-[var(--muted)]">{extractMsg}</p>
-                  )}
-                </div>
-              )}
+              {/* 5. Sub-Category */}
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                  Sub-Category / Style Tag
+                </label>
+                <input
+                  type="text"
+                  value={subCategory}
+                  onChange={(e) => setSubCategory(e.target.value)}
+                  placeholder="e.g. Linen Resort Shirt"
+                  className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 text-sm text-[var(--fg)] focus:outline-none"
+                />
+              </div>
 
-              {/* Title */}
+              {/* 2. Product Title */}
               <div className="md:col-span-2">
-                <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-                  Product Title
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                  Product Title *
                 </label>
                 <input
                   type="text"
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Structured Wool Blend Blazer"
-                  className="w-full border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm text-[var(--fg)] focus:outline-none"
+                  placeholder="Structured Double-Breasted Blazer"
+                  className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 text-sm text-[var(--fg)] focus:outline-none"
                 />
               </div>
 
-              {/* Description */}
-              <div className="md:col-span-2">
-                <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-                  Short Editorial Description
-                </label>
-                <textarea
-                  rows={2}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="w-full border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--fg)] focus:outline-none"
-                />
-              </div>
-
-              {/* Pricing */}
+              {/* 3. Short Caption */}
               <div>
-                <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-                  Original Price (₹)
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                  Short Caption / Tagline
+                </label>
+                <input
+                  type="text"
+                  value={caption}
+                  onChange={(e) => setCaption(e.target.value)}
+                  placeholder="Heavyweight tailored drop"
+                  className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 text-sm text-[var(--fg)] focus:outline-none"
+                />
+              </div>
+
+              {/* 6, 7, 10: Gender, Fit, Occasion */}
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                  Gender
+                </label>
+                <select
+                  value={gender}
+                  onChange={(e) => setGender(e.target.value)}
+                  className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/80 px-3 text-sm text-[var(--fg)] focus:outline-none"
+                >
+                  {GENDER_OPTIONS.map((g) => (
+                    <option key={g} value={g}>
+                      {g}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                  Fit Type
+                </label>
+                <select
+                  value={fitType}
+                  onChange={(e) => setFitType(e.target.value)}
+                  className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/80 px-3 text-sm text-[var(--fg)] focus:outline-none"
+                >
+                  {FIT_OPTIONS.map((f) => (
+                    <option key={f} value={f}>
+                      {f}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                  Occasion / Style
+                </label>
+                <select
+                  value={occasion}
+                  onChange={(e) => setOccasion(e.target.value)}
+                  className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/80 px-3 text-sm text-[var(--fg)] focus:outline-none"
+                >
+                  {OCCASION_OPTIONS.map((o) => (
+                    <option key={o} value={o}>
+                      {o}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* 8, 9, 11: Fabric, Color, Care */}
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                  Fabric / Material
+                </label>
+                <input
+                  type="text"
+                  value={fabric}
+                  onChange={(e) => setFabric(e.target.value)}
+                  placeholder="100% Cotton, 240 GSM"
+                  className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 text-sm text-[var(--fg)] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                  Primary Color
+                </label>
+                <input
+                  type="text"
+                  value={colorTag}
+                  onChange={(e) => setColorTag(e.target.value)}
+                  placeholder="Obsidian Black"
+                  className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 text-sm text-[var(--fg)] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                  Care Instructions
+                </label>
+                <input
+                  type="text"
+                  value={careInstructions}
+                  onChange={(e) => setCareInstructions(e.target.value)}
+                  placeholder="Cold gentle wash"
+                  className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 text-sm text-[var(--fg)] focus:outline-none"
+                />
+              </div>
+
+              {/* 14. Pricing */}
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                  Original Price (₹) *
                 </label>
                 <input
                   type="number"
@@ -835,15 +1066,15 @@ export default function AdminVaultPage() {
                   min={1}
                   value={originalPrice}
                   onChange={(e) => setOriginalPrice(e.target.value)}
-                  placeholder="4999"
-                  className="w-full border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm text-[var(--fg)] focus:outline-none"
+                  placeholder="2999"
+                  className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 text-sm text-[var(--fg)] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-                  Discounted Price (₹){" "}
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                  Discounted Price (₹) *{" "}
                   {liveDiscount > 0 && (
-                    <span className="ml-2 bg-[#D4AF37] px-1.5 py-0.5 text-[10px] font-bold text-[#0A0A0A]">
+                    <span className="ml-1.5 rounded-full bg-[#D4AF37] px-2 py-0.5 text-[10px] font-bold text-[#0A0A0A]">
                       {liveDiscount}% OFF
                     </span>
                   )}
@@ -854,57 +1085,175 @@ export default function AdminVaultPage() {
                   min={1}
                   value={discountedPrice}
                   onChange={(e) => setDiscountedPrice(e.target.value)}
-                  placeholder="2499"
-                  className="w-full border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm text-[var(--fg)] focus:outline-none"
+                  placeholder="1499"
+                  className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 text-sm text-[var(--fg)] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                  Shipping / Delivery Note
+                </label>
+                <input
+                  type="text"
+                  value={shippingNote}
+                  onChange={(e) => setShippingNote(e.target.value)}
+                  placeholder="Ships in 48 hours"
+                  className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 text-sm text-[var(--fg)] focus:outline-none"
                 />
               </div>
 
-              {/* Sizes (Affiliate Only) */}
+              {/* 15. Affiliate Platform & URL */}
               {productType === "affiliate" && (
-                <div className="md:col-span-2">
-                  <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-                    Available Sizes
-                  </label>
-                  <div className="flex flex-wrap gap-2">
-                    {ALL_SIZES.map((s) => {
-                      const active = sizes.includes(s);
-                      return (
+                <>
+                  <div>
+                    <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                      Platform (Myntra / Meesho)
+                    </label>
+                    <div className="flex gap-2">
+                      {(["myntra", "meesho"] as const).map((pl) => (
                         <TactileButton
-                          key={s}
+                          key={pl}
                           type="button"
-                          onClick={() => toggleSize(s)}
-                          className={`px-3 py-1.5 text-xs font-medium ${
-                            active
-                              ? "border border-[var(--fg)] bg-[var(--fg)] text-[var(--bg)]"
+                          onClick={() => setPlatform(pl)}
+                          className={`min-h-[44px] flex-1 rounded-full text-xs font-semibold uppercase tracking-[0.16em] ${
+                            platform === pl
+                              ? "bg-[var(--fg)] text-[var(--bg)]"
                               : "border border-[var(--border)] text-[var(--fg)]"
                           }`}
                         >
-                          {s}
+                          {pl}
                         </TactileButton>
-                      );
-                    })}
+                      ))}
+                    </div>
                   </div>
-                </div>
+
+                  <div className="md:col-span-2">
+                    <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                      Affiliate Product URL (Auto-Extracts Images)
+                    </label>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <div className="flex min-h-[44px] flex-1 items-center rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3">
+                        <Link2 className="h-4 w-4 text-[var(--muted)]" />
+                        <input
+                          type="url"
+                          value={affiliateUrl}
+                          onChange={(e) => setAffiliateUrl(e.target.value)}
+                          placeholder="https://www.myntra.com/..."
+                          className="w-full bg-transparent px-2.5 text-sm text-[var(--fg)] focus:outline-none"
+                        />
+                      </div>
+                      <TactileButton
+                        type="button"
+                        disabled={extracting}
+                        onClick={handleExtractFromUrl}
+                        className="min-h-[44px] rounded-full border border-[#D4AF37] px-5 text-xs font-semibold uppercase tracking-[0.16em] text-[#D4AF37]"
+                      >
+                        {extracting ? "Extracting..." : "Extract Images"}
+                      </TactileButton>
+                    </div>
+                    {extractMsg && (
+                      <p className="mt-1 text-xs text-[var(--muted)]">
+                        {extractMsg}
+                      </p>
+                    )}
+                  </div>
+                </>
               )}
 
-              {/* Zero-Storage Image Preview Grid + Manual Fallback */}
-              <div className="md:col-span-2 space-y-3 border-t border-[var(--border)] pt-4">
-                <label className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-                  Product Image URLs (0 MB Storage • Keep / Reorder / Remove)
+              {/* 12. Description & Highlights */}
+              <div className="md:col-span-2">
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                  Full Description
+                </label>
+                <textarea
+                  rows={2}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  className="w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 py-2 text-sm text-[var(--fg)] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                  Key Highlights (1 per line)
+                </label>
+                <textarea
+                  rows={2}
+                  value={highlightsText}
+                  onChange={(e) => setHighlightsText(e.target.value)}
+                  placeholder={"Breathable weave\nDropped shoulder fit"}
+                  className="w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 py-2 text-sm text-[var(--fg)] focus:outline-none"
+                />
+              </div>
+
+              {/* 13. Available Sizes */}
+              <div className="md:col-span-3">
+                <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                  Available Sizes
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {ALL_SIZES.map((s) => {
+                    const active = sizes.includes(s);
+                    return (
+                      <TactileButton
+                        key={s}
+                        type="button"
+                        onClick={() => toggleSize(s)}
+                        className={`min-h-[44px] rounded-full px-4 text-xs font-medium ${
+                          active
+                            ? "bg-[var(--fg)] text-[var(--bg)]"
+                            : "border border-[var(--border)] text-[var(--fg)]"
+                        }`}
+                      >
+                        {s}
+                      </TactileButton>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 16. Flags */}
+              <div className="md:col-span-3 flex flex-wrap gap-3">
+                {(
+                  [
+                    { label: "Featured Drop", val: isFeatured, set: setIsFeatured },
+                    { label: "New Arrival", val: isNewDrop, set: setIsNewDrop },
+                    { label: "Try-On Enabled", val: tryonEnabled, set: setTryonEnabled },
+                    { label: "Active", val: isActive, set: setIsActive },
+                  ] as const
+                ).map((flag) => (
+                  <button
+                    key={flag.label}
+                    type="button"
+                    onClick={() => flag.set(!flag.val)}
+                    className={`min-h-[44px] rounded-full px-4 text-xs font-medium ${
+                      flag.val
+                        ? "bg-[#D4AF37] font-semibold text-[#0A0A0A]"
+                        : "border border-[var(--border)] text-[var(--muted)]"
+                    }`}
+                  >
+                    {flag.label}: {flag.val ? "ON" : "OFF"}
+                  </button>
+                ))}
+              </div>
+
+              {/* 17. Image URLs (0 MB Storage) */}
+              <div className="md:col-span-3 space-y-3 border-t border-[var(--border)] pt-4">
+                <label className="block text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                  Product Image URLs (0 MB Storage)
                 </label>
 
                 {imageUrls.length > 0 && (
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-5">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                     {imageUrls.map((url, idx) => (
                       <div
                         key={`${url}-${idx}`}
-                        className="relative border border-[var(--border)] bg-[var(--bg)] p-1.5"
+                        className="rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 p-1.5"
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={url}
                           alt={`Preview ${idx + 1}`}
-                          className="aspect-[3/4] w-full object-cover"
+                          className="aspect-[4/5] w-full rounded-xl object-cover"
                         />
                         <div className="mt-1.5 flex items-center justify-between">
                           <div className="flex gap-1">
@@ -914,7 +1263,7 @@ export default function AdminVaultPage() {
                               className="p-1 text-[var(--muted)] hover:text-[var(--fg)]"
                               aria-label="Move earlier"
                             >
-                              <ArrowUp className="h-3 w-3" />
+                              <ArrowUp className="h-3.5 w-3.5" />
                             </button>
                             <button
                               type="button"
@@ -922,7 +1271,7 @@ export default function AdminVaultPage() {
                               className="p-1 text-[var(--muted)] hover:text-[var(--fg)]"
                               aria-label="Move later"
                             >
-                              <ArrowDown className="h-3 w-3" />
+                              <ArrowDown className="h-3.5 w-3.5" />
                             </button>
                           </div>
                           <button
@@ -939,27 +1288,22 @@ export default function AdminVaultPage() {
                   </div>
                 )}
 
-                <div>
-                  <label className="mb-1 block text-[10px] uppercase tracking-[0.16em] text-[var(--muted)]">
-                    Paste Direct Image URLs — One Per Line (Fallback)
-                  </label>
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <textarea
-                      rows={2}
-                      value={manualImageText}
-                      onChange={(e) => setManualImageText(e.target.value)}
-                      placeholder="https://assets.myntassets.com/..."
-                      className="flex-1 border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-mono text-xs text-[var(--fg)] focus:outline-none"
-                    />
-                    <TactileButton
-                      type="button"
-                      onClick={handleAddManualImages}
-                      className="flex items-center justify-center gap-1.5 border border-[var(--border)] px-4 py-2 text-xs font-semibold uppercase tracking-wider text-[var(--fg)] hover:border-[#D4AF37]"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      <span>Add URLs</span>
-                    </TactileButton>
-                  </div>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <textarea
+                    rows={2}
+                    value={manualImageText}
+                    onChange={(e) => setManualImageText(e.target.value)}
+                    placeholder="Paste Direct Image URLs (one per line)..."
+                    className="flex-1 rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 py-2 font-mono text-xs text-[var(--fg)] focus:outline-none"
+                  />
+                  <TactileButton
+                    type="button"
+                    onClick={handleAddManualImages}
+                    className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-[var(--border)] px-5 text-xs font-semibold uppercase tracking-wider text-[var(--fg)] hover:border-[#D4AF37]"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add URLs</span>
+                  </TactileButton>
                 </div>
               </div>
             </div>
@@ -968,7 +1312,7 @@ export default function AdminVaultPage() {
               <TactileButton
                 type="submit"
                 disabled={savingProduct}
-                className="bg-[var(--fg)] px-6 py-3 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--bg)]"
+                className="min-h-[48px] rounded-full bg-[var(--fg)] px-7 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--bg)]"
               >
                 {savingProduct
                   ? "Saving..."
@@ -985,14 +1329,14 @@ export default function AdminVaultPage() {
             </div>
           </form>
 
-          {/* Active Catalog Table with Search */}
-          <section className="theme-transition border border-[var(--border)] bg-[var(--surface)] p-6">
+          {/* Searchable Catalog Table */}
+          <section className="liquid-glass rounded-3xl p-4 sm:p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-sm font-medium text-[var(--fg)]">
-                Active Catalog ({filteredCatalog.length})
+                Catalog ({filteredCatalog.length})
               </h2>
               <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5">
+                <div className="flex min-h-[44px] items-center rounded-full border border-[var(--border)] bg-[var(--bg)]/60 px-3.5">
                   <Search className="h-3.5 w-3.5 text-[var(--muted)]" />
                   <input
                     type="text"
@@ -1002,22 +1346,33 @@ export default function AdminVaultPage() {
                     className="ml-2 bg-transparent text-xs text-[var(--fg)] focus:outline-none"
                   />
                 </div>
+                <select
+                  value={catalogCategoryFilter}
+                  onChange={(e) => setCatalogCategoryFilter(e.target.value)}
+                  className="min-h-[44px] rounded-full border border-[var(--border)] bg-[var(--bg)]/80 px-3 text-xs text-[var(--fg)]"
+                >
+                  {CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
                 {(["all", "affiliate", "resell"] as const).map((f) => (
                   <button
                     key={f}
                     type="button"
                     onClick={() => setCatalogFilter(f)}
-                    className={`px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider ${
+                    className={`min-h-[44px] rounded-full px-3.5 text-[10px] font-semibold uppercase tracking-wider ${
                       catalogFilter === f
-                        ? "bg-[var(--fg)] text-[var(--bg)]"
+                        ? "bg-[#D4AF37] text-[#0A0A0A]"
                         : "border border-[var(--border)] text-[var(--muted)]"
                     }`}
                   >
                     {f === "all"
                       ? "All"
                       : f === "affiliate"
-                      ? "Curated Picks"
-                      : "Zérise Products"}
+                      ? "Curated"
+                      : "Zérise"}
                   </button>
                 ))}
               </div>
@@ -1029,7 +1384,7 @@ export default function AdminVaultPage() {
                   <tr className="border-b border-[var(--border)] text-[10px] uppercase tracking-[0.18em] text-[var(--muted)]">
                     <th className="py-2.5 pr-3">Code</th>
                     <th className="py-2.5 px-3">Title</th>
-                    <th className="py-2.5 px-3">Type</th>
+                    <th className="py-2.5 px-3">Category</th>
                     <th className="py-2.5 px-3">Price</th>
                     <th className="py-2.5 px-3">Status</th>
                     <th className="py-2.5 pl-3 text-right">Actions</th>
@@ -1038,14 +1393,12 @@ export default function AdminVaultPage() {
                 <tbody>
                   {filteredCatalog.map((p) => (
                     <tr key={p.id} className="border-b border-[var(--border)]">
-                      <td className="py-2.5 pr-3 font-mono font-semibold text-[var(--fg)]">
+                      <td className="py-2.5 pr-3 font-mono font-semibold text-[#D4AF37]">
                         {p.product_code}
                       </td>
                       <td className="py-2.5 px-3 text-[var(--fg)]">{p.title}</td>
-                      <td className="py-2.5 px-3 uppercase text-[var(--muted)]">
-                        {p.product_type === "affiliate"
-                          ? p.platform || "affiliate"
-                          : "Zérise"}
+                      <td className="py-2.5 px-3 text-[var(--muted)]">
+                        {p.category}
                       </td>
                       <td className="py-2.5 px-3 text-[var(--fg)]">
                         ₹{p.discounted_price.toLocaleString("en-IN")}
@@ -1065,7 +1418,7 @@ export default function AdminVaultPage() {
                             type="button"
                             onClick={() => handleEditProduct(p)}
                             title="Edit"
-                            className="p-1 text-[var(--muted)] hover:text-[var(--fg)]"
+                            className="p-2 text-[var(--muted)] hover:text-[var(--fg)]"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
@@ -1073,7 +1426,7 @@ export default function AdminVaultPage() {
                             type="button"
                             onClick={() => handleToggleActive(p)}
                             title={p.is_active ? "Hide" : "Show"}
-                            className="p-1 text-[var(--muted)] hover:text-[var(--fg)]"
+                            className="p-2 text-[var(--muted)] hover:text-[var(--fg)]"
                           >
                             {p.is_active ? (
                               <Eye className="h-3.5 w-3.5" />
@@ -1086,7 +1439,7 @@ export default function AdminVaultPage() {
                               href={p.affiliate_url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="p-1 text-[var(--muted)] hover:text-[var(--fg)]"
+                              className="p-2 text-[var(--muted)] hover:text-[var(--fg)]"
                             >
                               <ExternalLink className="h-3.5 w-3.5" />
                             </a>
@@ -1095,7 +1448,7 @@ export default function AdminVaultPage() {
                             type="button"
                             onClick={() => handleDeleteProduct(p)}
                             title="Delete"
-                            className="p-1 text-[var(--muted)] hover:text-[#D4AF37]"
+                            className="p-2 text-[var(--muted)] hover:text-[#D4AF37]"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -1105,11 +1458,8 @@ export default function AdminVaultPage() {
                   ))}
                   {filteredCatalog.length === 0 && (
                     <tr>
-                      <td
-                        colSpan={6}
-                        className="py-8 text-center text-[var(--muted)]"
-                      >
-                        No products in catalog yet. Publish your first item above.
+                      <td colSpan={6} className="py-8 text-center text-[var(--muted)]">
+                        New real Zérise drops arriving soon.
                       </td>
                     </tr>
                   )}
@@ -1124,11 +1474,11 @@ export default function AdminVaultPage() {
       {activeTab === "settings" && (
         <form
           onSubmit={handleSaveSettings}
-          className="theme-transition max-w-xl border border-[var(--border)] bg-[var(--surface)] p-6 space-y-5"
+          className="liquid-glass max-w-xl space-y-5 rounded-3xl p-6"
         >
           <div>
             <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-              WhatsApp Number (Country Code + Digits, e.g. 919188631390)
+              WhatsApp Number (Country Code + Digits)
             </label>
             <input
               type="text"
@@ -1137,13 +1487,13 @@ export default function AdminVaultPage() {
               onChange={(e) =>
                 setSettings({ ...settings, whatsapp_number: e.target.value })
               }
-              className="w-full border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 font-mono text-sm text-[var(--fg)] focus:outline-none"
+              className="min-h-[46px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3.5 font-mono text-sm text-[var(--fg)] focus:outline-none"
             />
           </div>
 
           <div>
             <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-              Global Daily Try-On Cap (Protects Free Hugging Face API)
+              Global Daily Try-On Cap
             </label>
             <input
               type="number"
@@ -1156,17 +1506,17 @@ export default function AdminVaultPage() {
                   global_daily_tryon_cap: parseInt(e.target.value, 10) || 100,
                 })
               }
-              className="w-full border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm text-[var(--fg)] focus:outline-none"
+              className="min-h-[46px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3.5 text-sm text-[var(--fg)] focus:outline-none"
             />
           </div>
 
-          <div className="flex items-center justify-between border border-[var(--border)] bg-[var(--bg)] px-4 py-3">
+          <div className="flex items-center justify-between rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-4 py-3">
             <div>
               <p className="text-xs font-medium text-[var(--fg)]">
                 Studio Fitting Room Status
               </p>
               <p className="text-[11px] text-[var(--muted)]">
-                Toggle off to enable maintenance mode for Virtual Try-On.
+                Toggle off for maintenance mode.
               </p>
             </div>
             <TactileButton
@@ -1177,7 +1527,7 @@ export default function AdminVaultPage() {
                   is_tryon_enabled: !settings.is_tryon_enabled,
                 })
               }
-              className={`px-4 py-1.5 text-xs font-semibold uppercase tracking-wider ${
+              className={`min-h-[44px] rounded-full px-5 text-xs font-semibold uppercase tracking-wider ${
                 settings.is_tryon_enabled
                   ? "bg-[#D4AF37] text-[#0A0A0A]"
                   : "border border-[var(--border)] text-[var(--muted)]"
@@ -1191,7 +1541,7 @@ export default function AdminVaultPage() {
             <TactileButton
               type="submit"
               disabled={savingSettings}
-              className="bg-[var(--fg)] px-6 py-3 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--bg)]"
+              className="min-h-[48px] rounded-full bg-[var(--fg)] px-7 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--bg)]"
             >
               {savingSettings ? "Saving..." : "Save Settings"}
             </TactileButton>
@@ -1201,6 +1551,36 @@ export default function AdminVaultPage() {
           </div>
         </form>
       )}
+
+      {/* Mobile Bottom Tab Bar */}
+      <nav
+        aria-label="Admin Navigation"
+        className="liquid-glass pb-safe fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t px-2 pt-2 sm:hidden"
+      >
+        {(
+          [
+            { id: "analytics", label: "Analytics", icon: BarChart3 },
+            { id: "products", label: "Products", icon: Package },
+            { id: "settings", label: "Settings", icon: Settings },
+          ] as const
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex min-h-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-2xl text-[10px] font-semibold uppercase tracking-wider ${
+                active ? "text-[#D4AF37]" : "text-[var(--muted)]"
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </nav>
     </main>
   );
 }
