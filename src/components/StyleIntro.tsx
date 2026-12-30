@@ -1,14 +1,14 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Coda } from "next/font/google";
-import { AnimatePresence, motion } from "framer-motion";
-import { TactileButton } from "./TactileButton";
-
-const coda = Coda({
-  weight: ["800"],
-  subsets: ["latin"],
-});
+import React, { useEffect, useRef, useState } from "react";
+import {
+  AnimatePresence,
+  motion,
+  useMotionValue,
+  useTransform,
+} from "framer-motion";
+import { ChevronRight } from "lucide-react";
+import { playTactileClick } from "@/lib/sound";
 
 interface StyleIntroProps {
   heroVideoUrl?: string | null;
@@ -16,6 +16,12 @@ interface StyleIntroProps {
 
 export function StyleIntro({ heroVideoUrl }: StyleIntroProps) {
   const [show, setShow] = useState(false);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [maxDrag, setMaxDrag] = useState(240);
+  const x = useMotionValue(0);
+
+  // Fade out the centered label as user slides left -> right
+  const labelOpacity = useTransform(x, [0, maxDrag * 0.6], [1, 0]);
 
   useEffect(() => {
     const seen = sessionStorage.getItem("zerise_intro_seen") === "1";
@@ -24,7 +30,22 @@ export function StyleIntro({ heroVideoUrl }: StyleIntroProps) {
     }
   }, []);
 
-  const handleStart = () => {
+  useEffect(() => {
+    if (!show) return;
+    const measure = () => {
+      if (trackRef.current) {
+        // Track width minus padding (12px) minus thumb width (46px)
+        const available = trackRef.current.clientWidth - 12 - 46;
+        setMaxDrag(Math.max(120, available));
+      }
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [show]);
+
+  const handleUnlock = () => {
+    playTactileClick("release");
     sessionStorage.setItem("zerise_intro_seen", "1");
     setShow(false);
   };
@@ -66,19 +87,48 @@ export function StyleIntro({ heroVideoUrl }: StyleIntroProps) {
           />
 
           {/* Foreground Content */}
-          <div className="pb-safe relative z-10 mx-auto w-full max-w-lg px-6 pb-8 text-center sm:pb-12">
-            <h1 className="text-3xl font-bold tracking-tight text-white sm:text-5xl">
+          <div className="pb-safe relative z-10 mx-auto w-full max-w-sm px-6 pb-8 text-center sm:pb-12">
+            <h1 className="text-2xl font-medium tracking-tight text-white sm:text-3xl">
               Style Never Stops.
             </h1>
 
-            {/* Normal Liquid Glass Pill Button with Coda Bold Uppercase + Black/Gold Flash */}
-            <TactileButton
-              type="button"
-              onClick={handleStart}
-              className={`${coda.className} liquid-glass mt-6 flex min-h-[54px] w-full items-center justify-center rounded-full px-6 text-sm font-extrabold uppercase tracking-[0.2em]`}
+            {/* Rounded Liquid Glass Slide-to-Unlock Pill */}
+            <div
+              ref={trackRef}
+              className="liquid-glass relative mt-5 flex h-[58px] w-full items-center rounded-full p-1.5 select-none overflow-hidden"
             >
-              <span className="text-gold-flash">LET&apos;S START</span>
-            </TactileButton>
+              {/* Centered Label (matching Sign in font: font-light) */}
+              <motion.span
+                style={{ opacity: labelOpacity }}
+                className="pointer-events-none absolute inset-0 flex items-center justify-center pl-8 text-base font-light tracking-wide text-[#0A0A0A]"
+              >
+                Let&apos;s Start
+              </motion.span>
+
+              {/* Draggable Circular Thumb */}
+              <motion.div
+                drag="x"
+                dragConstraints={{ left: 0, right: maxDrag }}
+                dragElastic={0.04}
+                dragSnapToOrigin
+                style={{ x, touchAction: "none" }}
+                whileTap={{ scale: 0.94 }}
+                onDragStart={() => playTactileClick("press")}
+                onDragEnd={(_, info) => {
+                  if (info.offset.x >= maxDrag * 0.68 || x.get() >= maxDrag * 0.68) {
+                    handleUnlock();
+                  }
+                }}
+                aria-label="Slide right to start"
+                role="slider"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={0}
+                className="relative z-10 flex h-[46px] w-[46px] cursor-grab items-center justify-center rounded-full bg-[#0A0A0A] text-white shadow-md active:cursor-grabbing"
+              >
+                <ChevronRight className="h-5 w-5" strokeWidth={1.75} />
+              </motion.div>
+            </div>
           </div>
         </motion.section>
       )}
