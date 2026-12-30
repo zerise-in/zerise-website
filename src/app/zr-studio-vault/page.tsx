@@ -19,6 +19,7 @@ import {
   Search,
   Settings,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -33,6 +34,7 @@ import {
 import { TactileButton } from "@/components/TactileButton";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 import { BrandLoader } from "@/components/Preloader";
+import { compressProductImage } from "@/lib/imageCompression";
 
 const ADMIN_EMAILS = ["shanmaxshaji@gmail.com", "zerise.in@gmail.com"];
 const ALL_SIZES = ["XS", "S", "M", "L", "XL", "XXL", "Free Size"];
@@ -120,6 +122,8 @@ export default function AdminVaultPage() {
   const [variantHex, setVariantHex] = useState("#0A0A0A");
   const [variantImagesText, setVariantImagesText] = useState("");
   const [manualImageText, setManualImageText] = useState("");
+  const [uploadingImages, setUploadingImages] = useState(false);
+  const [uploadMsg, setUploadMsg] = useState<string | null>(null);
   const [extracting, setExtracting] = useState(false);
   const [extractMsg, setExtractMsg] = useState<string | null>(null);
   const [savingProduct, setSavingProduct] = useState(false);
@@ -299,6 +303,48 @@ export default function AdminVaultPage() {
     if (lines.length === 0) return;
     setImageUrls((prev) => Array.from(new Set([...prev, ...lines])));
     setManualImageText("");
+  };
+
+  const handleUploadProductFiles = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    setUploadingImages(true);
+    setUploadMsg(`Compressing & uploading ${files.length} image(s)...`);
+    const uploaded: string[] = [];
+
+    try {
+      for (const file of files) {
+        const compressedBlob = await compressProductImage(file, 1200, 1500);
+        const formData = new FormData();
+        formData.append("file", compressedBlob, "product.webp");
+
+        const res = await fetch("/api/upload-product-image", {
+          method: "POST",
+          body: formData,
+        });
+        const data = await res.json();
+        if (res.ok && data.url) {
+          uploaded.push(data.url);
+        }
+      }
+
+      if (uploaded.length > 0) {
+        setImageUrls((prev) => Array.from(new Set([...prev, ...uploaded])));
+        setUploadMsg(
+          `Uploaded ${uploaded.length} HD WebP image(s) (auto-compressed).`
+        );
+      } else {
+        setUploadMsg("Upload failed. Please try again.");
+      }
+    } catch {
+      setUploadMsg("Upload failed. Please try again.");
+    } finally {
+      setUploadingImages(false);
+      e.target.value = "";
+    }
   };
 
   const moveImage = (idx: number, dir: -1 | 1) => {
@@ -1265,11 +1311,35 @@ export default function AdminVaultPage() {
                 ))}
               </div>
 
-              {/* 17. Image URLs (0 MB Storage) */}
+              {/* 17. Product Images (HD WebP Upload + URL Fallback) */}
               <div className="md:col-span-3 space-y-3 border-t border-[var(--border)] pt-4">
                 <label className="block text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
-                  Product Image URLs (0 MB Storage)
+                  Product Images (Upload Photos — Auto-Compressed HD WebP)
                 </label>
+
+                <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border)] bg-[var(--bg)]/60 px-4 py-6 text-center transition-colors hover:border-[#D4AF37]">
+                  <Upload className="h-5 w-5 text-[#D4AF37]" />
+                  <span className="mt-2 text-xs font-semibold text-[var(--fg)]">
+                    {uploadingImages
+                      ? "Compressing & Uploading..."
+                      : "Tap to Upload Product Photos (Select Multiple)"}
+                  </span>
+                  <span className="mt-1 text-[11px] text-[var(--muted)]">
+                    Auto-compressed to sharp HD WebP (~80 KB each) — fits thousands of photos free
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    disabled={uploadingImages}
+                    onChange={handleUploadProductFiles}
+                    className="hidden"
+                  />
+                </label>
+
+                {uploadMsg && (
+                  <p className="text-xs font-medium text-[#D4AF37]">{uploadMsg}</p>
+                )}
 
                 {imageUrls.length > 0 && (
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">

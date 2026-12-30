@@ -36,6 +36,64 @@ export async function compressImageClientSide(
 }
 
 /**
+ * Compresses product photos client-side to max 1200x1500 WebP (quality 0.86)
+ * preserving sharp fabric detail while keeping file sizes ~60-120 KB.
+ */
+export async function compressProductImage(
+  file: File,
+  maxWidth = 1200,
+  maxHeight = 1500
+): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Failed to read file"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Invalid image file"));
+      img.onload = () => {
+        let { width, height } = img;
+        const ratio = Math.min(maxWidth / width, maxHeight / height, 1);
+        width = Math.round(width * ratio);
+        height = Math.round(height * ratio);
+
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          reject(new Error("Canvas not supported"));
+          return;
+        }
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(img, 0, 0, width, height);
+
+        canvas.toBlob(
+          (blob) => {
+            if (blob) {
+              resolve(blob);
+            } else {
+              canvas.toBlob(
+                (jpgBlob) =>
+                  jpgBlob
+                    ? resolve(jpgBlob)
+                    : reject(new Error("Compression failed")),
+                "image/jpeg",
+                0.88
+              );
+            }
+          },
+          "image/webp",
+          0.86
+        );
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+/**
  * Stamps a subtle `zerise.in` watermark in the bottom-right corner and downloads the look.
  */
 export async function downloadLookWithWatermark(
