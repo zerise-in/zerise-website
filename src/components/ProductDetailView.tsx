@@ -416,10 +416,10 @@ export function ProductDetailView({
               >
                 <TactileButton
                   type="button"
-                  className="flex min-h-[50px] w-full items-center justify-center rounded-full border border-black/10 bg-white px-6 text-xs font-extrabold uppercase tracking-[0.18em] shadow-sm hover:border-[#D4AF37]"
+                  className="flex min-h-[50px] w-full items-center justify-center rounded-full border border-black/10 bg-white px-6 text-base font-light tracking-wide shadow-sm hover:border-[#D4AF37]"
                 >
                   <span className="text-gold-flash">
-                    Wear It Out • Try On Me
+                    Wear It Out
                   </span>
                 </TactileButton>
               </Link>
@@ -589,9 +589,9 @@ export function ProductDetailView({
             <Link href={`/try-on/${encodeURIComponent(product.product_code)}`}>
               <TactileButton
                 type="button"
-                className="flex min-h-[44px] items-center justify-center rounded-full border border-black/10 bg-white px-4 text-[11px] font-extrabold uppercase tracking-wider shadow-sm"
+                className="flex min-h-[44px] items-center justify-center rounded-full border border-black/10 bg-white px-4 text-xs font-light tracking-wide shadow-sm"
               >
-                <span className="text-gold-flash">Try On</span>
+                <span className="text-gold-flash">Wear It Out</span>
               </TactileButton>
             </Link>
           )}

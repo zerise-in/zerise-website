@@ -182,8 +182,8 @@ export function Storefront({ products }: StorefrontProps) {
                         <span>Explore Look</span>
                         <ArrowRight className="h-3.5 w-3.5" />
                       </span>
-                      <span className="inline-flex min-h-[44px] items-center rounded-full border border-black/10 bg-white px-5 text-xs font-extrabold uppercase tracking-wider shadow-sm">
-                        <span className="text-gold-flash">AI Try-On Ready</span>
+                      <span className="inline-flex min-h-[44px] items-center rounded-full border border-black/10 bg-white px-5 text-sm font-light tracking-wide shadow-sm">
+                        <span className="text-gold-flash">Wear It Out Ready</span>
                       </span>
                     </div>
                   </div>

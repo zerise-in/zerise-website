@@ -117,7 +117,7 @@ export function ProductCard({
         </div>
       </Link>
 
-      {/* Bold Sans-Serif White Pill with Black <-> Gold Flashing Text (No Sparkle Icon) */}
+      {/* Editorial Light Font White Pill with Black <-> Gold Flashing Text */}
       {product.tryon_enabled && (
         <Link
           href={`/try-on/${encodeURIComponent(product.product_code)}`}
@@ -125,7 +125,7 @@ export function ProductCard({
         >
           <TactileButton
             type="button"
-            className="flex min-h-[44px] w-full items-center justify-center rounded-full border border-black/10 bg-white px-4 text-xs font-extrabold uppercase tracking-wider shadow-sm hover:border-[#D4AF37]"
+            className="flex min-h-[44px] w-full items-center justify-center rounded-full border border-black/10 bg-white px-4 text-sm font-light tracking-wide shadow-sm hover:border-[#D4AF37]"
           >
             <span className="text-gold-flash">
               Wear It Out • {triesLeftToday} left

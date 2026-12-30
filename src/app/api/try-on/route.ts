@@ -58,7 +58,7 @@ async function runGradioTryOn(
           garmentDescription || "fashion garment",
           true,
           false,
-          30,
+          40,
           42,
         ]);
         const data = result.data as Array<{ url?: string } | string>;

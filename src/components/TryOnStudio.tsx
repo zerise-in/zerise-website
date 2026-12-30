@@ -14,8 +14,9 @@ import { Product } from "@/types/product";
 import { TactileButton } from "./TactileButton";
 import { GoldDotLoader } from "./Preloader";
 import {
-  compressImageClientSide,
   downloadLookWithWatermark,
+  prepareTryOnImage,
+  restoreAspectFromTryOnResult,
 } from "@/lib/imageCompression";
 import { createClient } from "@/lib/supabase/client";
 
@@ -33,6 +34,13 @@ interface PrivacyReceipt {
 
 export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
   const [personPreview, setPersonPreview] = useState<string | null>(null);
+  const [rawOriginalPreview, setRawOriginalPreview] = useState<string | null>(null);
+  const [cropBox, setCropBox] = useState<{
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  } | null>(null);
   const [resultUrl, setResultUrl] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<PrivacyReceipt | null>(null);
   const [sliderPos, setSliderPos] = useState(50);
@@ -50,11 +58,14 @@ export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
         if (user) {
           const { data: prof } = await supabase
             .from("profiles")
-            .select("daily_tries_used, daily_limit, bonus_tries")
+            .select("daily_tries_used, daily_limit, bonus_credits, bonus_tries")
             .eq("id", user.id)
             .maybeSingle();
           if (prof) {
-            const total = (prof.daily_limit || 10) + (prof.bonus_tries || 0);
+            const total =
+              (prof.daily_limit || 10) +
+              (prof.bonus_credits || 0) +
+              (prof.bonus_tries || 0);
             setTriesLeft(Math.max(0, total - (prof.daily_tries_used || 0)));
           }
         } else {
@@ -77,8 +88,15 @@ export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
     setResultUrl(null);
     setReceipt(null);
     try {
-      const compressed = await compressImageClientSide(file, 768, 1024);
-      setPersonPreview(compressed);
+      const prepared = await prepareTryOnImage(file, 768, 1024);
+      setPersonPreview(prepared.dataUrl);
+      setCropBox(prepared.cropBox);
+      // Also restore original aspect for crisp before/after preview
+      const cleanOrig = await restoreAspectFromTryOnResult(
+        prepared.dataUrl,
+        prepared.cropBox
+      );
+      setRawOriginalPreview(cleanOrig);
     } catch {
       setErrorMsg("Could not process image. Please upload a valid JPEG or PNG.");
     }
@@ -98,14 +116,17 @@ export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
           personImageBase64: personPreview,
           garmentImageUrl,
           productCode: product.product_code,
-          productTitle: product.title,
+          productTitle: `${product.title} (${product.category}, ${product.fit_type || "regular"} fit)`,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
         setErrorMsg(data.error || "Virtual Try-On failed.");
       } else {
-        setResultUrl(data.resultDataUrl);
+        const restored = cropBox
+          ? await restoreAspectFromTryOnResult(data.resultDataUrl, cropBox)
+          : data.resultDataUrl;
+        setResultUrl(restored);
         setReceipt(data.receipt);
         if (typeof data.remainingToday === "number") {
           setTriesLeft(data.remainingToday);
@@ -132,39 +153,41 @@ export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
     `Hi ZÉRISE! I tried on ${product.product_code} — ${product.title} (₹${product.discounted_price.toLocaleString("en-IN")}) and would like to order.`
   )}`;
 
+  const beforePreview = rawOriginalPreview || personPreview;
+
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6">
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+    <main className="mx-auto w-full max-w-[1280px] px-3 pb-20 pt-5 sm:px-6">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <Link
-          href="/"
-          className="flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-[var(--muted)] hover:text-[var(--fg)]"
+          href={`/product/${encodeURIComponent(product.product_code)}`}
+          className="flex min-h-[44px] items-center gap-2 text-xs uppercase tracking-[0.18em] text-[var(--muted)] hover:text-[var(--fg)]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          <span>Back to Storefront</span>
+          <span>Back to Product</span>
         </Link>
 
-        <span className="border border-[#D4AF37] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#D4AF37]">
+        <span className="liquid-glass rounded-full px-4 py-2 text-xs font-medium text-[#D4AF37]">
           {triesLeft} tries left today
         </span>
       </div>
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: Product Summary + Upload */}
-        <div className="lg:col-span-5 space-y-6">
-          <div className="theme-transition flex gap-4 border border-[var(--border)] bg-[var(--surface)] p-4">
+        <div className="lg:col-span-5 space-y-5">
+          <div className="liquid-glass-card flex gap-4 rounded-3xl p-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={product.image_urls[0]}
               alt={product.title}
               referrerPolicy="no-referrer"
-              className="h-28 w-20 shrink-0 object-cover"
+              className="h-28 w-22 shrink-0 rounded-2xl object-cover"
             />
-            <div className="flex flex-col justify-between">
+            <div className="flex flex-col justify-between py-0.5">
               <div>
-                <span className="font-mono text-[11px] font-semibold text-[#D4AF37]">
+                <span className="font-mono text-[11px] font-medium text-[#D4AF37]">
                   {product.product_code}
                 </span>
-                <h1 className="mt-1 text-sm font-medium text-[var(--fg)]">
+                <h1 className="mt-1 text-base font-light tracking-tight text-[var(--fg)]">
                   {product.title}
                 </h1>
               </div>
@@ -174,18 +197,18 @@ export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
             </div>
           </div>
 
-          <div className="theme-transition border border-[var(--border)] bg-[var(--surface)] p-6">
-            <h2 className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--fg)]">
+          <div className="liquid-glass-card rounded-3xl p-6">
+            <h2 className="text-lg font-light tracking-tight text-[var(--fg)]">
               Upload Your Photo
             </h2>
             <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">
-              Stand facing forward in good lighting. Auto-resized client-side and wiped within 60 seconds.
+              Stand facing forward in good lighting. Processed in temporary memory and wiped within 60 seconds.
             </p>
 
-            <label className="mt-4 flex cursor-pointer flex-col items-center justify-center border border-dashed border-[var(--border)] bg-[var(--bg)] px-4 py-8 text-center transition-colors hover:border-[#D4AF37]">
+            <label className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border)] bg-white/70 px-4 py-8 text-center transition-colors hover:border-[#D4AF37]">
               <Upload className="h-5 w-5 text-[#D4AF37]" />
               <span className="mt-2 text-xs font-medium text-[var(--fg)]">
-                {personPreview ? "Change Photo" : "Choose a Full / Half-Body Photo"}
+                {beforePreview ? "Change Photo" : "Choose a Full / Half-Body Photo"}
               </span>
               <span className="mt-1 text-[11px] text-[var(--muted)]">
                 JPEG or PNG • 0 bytes stored
@@ -202,7 +225,7 @@ export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
               type="button"
               disabled={!personPreview || loading}
               onClick={handleGenerate}
-              className="mt-4 flex min-h-[48px] w-full items-center justify-center rounded-full border border-black/10 bg-white px-5 text-xs font-extrabold uppercase tracking-[0.2em] shadow-sm"
+              className="mt-4 flex min-h-[50px] w-full items-center justify-center rounded-full border border-black/10 bg-white px-6 text-sm font-light tracking-wide shadow-sm hover:border-[#D4AF37]"
             >
               <span className="text-gold-flash">
                 {loading ? "Processing..." : "Wear It Out"}
@@ -215,21 +238,21 @@ export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
           </div>
         </div>
 
-        {/* Right: Studio Canvas (Loader / Before-After Slider / Privacy Receipt) */}
-        <div className="lg:col-span-7 space-y-6">
-          <div className="theme-transition flex min-h-[420px] flex-col items-center justify-center border border-[var(--border)] bg-[var(--surface)] p-4">
+        {/* Right: Studio Canvas */}
+        <div className="lg:col-span-7 space-y-5">
+          <div className="liquid-glass-card flex min-h-[420px] flex-col items-center justify-center rounded-3xl p-4 sm:p-6">
             {loading ? (
-              <GoldDotLoader label="Draping garment in zero-retention memory..." />
-            ) : resultUrl && personPreview ? (
+              <GoldDotLoader label="" />
+            ) : resultUrl && beforePreview ? (
               <div className="w-full space-y-4">
                 {/* Before / After Comparison Wipe Slider */}
-                <div className="relative mx-auto aspect-[3/4] max-h-[540px] w-full max-w-md overflow-hidden border border-[var(--border)] select-none">
+                <div className="relative mx-auto max-h-[560px] w-full max-w-md overflow-hidden rounded-2xl border border-[var(--border)] select-none">
                   {/* After (Result) */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={resultUrl}
                     alt="Virtual Try-On Result"
-                    className="h-full w-full object-cover"
+                    className="block h-auto w-full object-contain"
                   />
 
                   {/* Before (Original Photo Clipped) */}
@@ -239,7 +262,7 @@ export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={personPreview}
+                      src={beforePreview}
                       alt="Original Photo"
                       className="h-full w-full object-cover"
                     />
@@ -262,10 +285,10 @@ export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
                     className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
                   />
 
-                  <span className="pointer-events-none absolute left-3 top-3 bg-[var(--bg)]/85 px-2 py-0.5 text-[10px] uppercase tracking-widest text-[var(--fg)]">
+                  <span className="liquid-glass pointer-events-none absolute left-3 top-3 rounded-full px-2.5 py-0.5 text-[10px] uppercase tracking-widest text-[var(--fg)]">
                     Before
                   </span>
-                  <span className="pointer-events-none absolute right-3 top-3 bg-[#D4AF37] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-[#0A0A0A]">
+                  <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-[#D4AF37] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-[#0A0A0A]">
                     After
                   </span>
                 </div>
@@ -275,7 +298,7 @@ export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
                   <TactileButton
                     type="button"
                     onClick={handleDownload}
-                    className="flex flex-1 items-center justify-center gap-2 border border-[var(--border)] bg-[var(--bg)] px-4 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--fg)] hover:border-[#D4AF37]"
+                    className="liquid-glass flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-full px-5 text-xs font-medium uppercase tracking-[0.16em] text-[var(--fg)] hover:border-[#D4AF37]"
                   >
                     <Download className="h-3.5 w-3.5" />
                     <span>Download Look</span>
@@ -290,7 +313,7 @@ export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
                     >
                       <TactileButton
                         type="button"
-                        className="flex w-full items-center justify-center gap-2 bg-[var(--fg)] px-4 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--bg)]"
+                        className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#D4AF37] px-5 text-xs font-semibold uppercase tracking-[0.16em] text-[#0A0A0A]"
                       >
                         <span>Buy It</span>
                         <ArrowUpRight className="h-3.5 w-3.5" />
@@ -305,7 +328,7 @@ export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
                     >
                       <TactileButton
                         type="button"
-                        className="flex w-full items-center justify-center gap-2 bg-[var(--fg)] px-4 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--bg)]"
+                        className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#D4AF37] px-5 text-xs font-semibold uppercase tracking-[0.16em] text-[#0A0A0A]"
                       >
                         <MessageCircle className="h-3.5 w-3.5" />
                         <span>Order on WhatsApp</span>
@@ -314,25 +337,22 @@ export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
                   )}
                 </div>
               </div>
-            ) : personPreview ? (
+            ) : beforePreview ? (
               <div className="w-full max-w-sm text-center">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={personPreview}
+                  src={beforePreview}
                   alt="Uploaded preview"
-                  className="mx-auto aspect-[3/4] w-full object-cover border border-[var(--border)]"
+                  className="mx-auto max-h-[440px] w-auto rounded-2xl border border-[var(--border)] object-contain"
                 />
-                <p className="mt-3 text-xs text-[var(--muted)]">
-                  Ready. Click <strong className="text-[var(--fg)]">Wear It Out</strong> to generate your look.
-                </p>
               </div>
             ) : (
               <div className="text-center">
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--muted)]">
+                <p className="text-sm font-light tracking-tight text-[var(--fg)]">
                   Studio Fitting Room
                 </p>
                 <p className="mt-1.5 text-xs text-[var(--muted)]">
-                  Upload a photo on the left to preview {product.product_code}.
+                  Upload a photo to preview {product.product_code}.
                 </p>
               </div>
             )}
@@ -340,11 +360,11 @@ export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
 
           {/* Verified Privacy Receipt Card */}
           {receipt && (
-            <div className="theme-transition border border-[#D4AF37] bg-[var(--surface)] p-5 text-xs">
+            <div className="liquid-glass-card rounded-3xl border-[#D4AF37]/40 p-5 text-xs">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 font-semibold text-[#D4AF37]">
                   <ShieldCheck className="h-4 w-4" />
-                  <span>VERIFIED PRIVACY RECEIPT</span>
+                  <span>Verified Privacy Receipt</span>
                 </div>
                 <Link
                   href="/privacy"
