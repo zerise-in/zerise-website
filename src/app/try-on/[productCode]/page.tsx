@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { Product } from "@/types/product";
 import { TryOnStudio } from "@/components/TryOnStudio";
+import { BrandLoader } from "@/components/Preloader";
 
 async function TryOnLoader({
   params,
@@ -56,13 +57,7 @@ export default function TryOnPage({
   params: Promise<{ productCode: string }>;
 }) {
   return (
-    <Suspense
-      fallback={
-        <div className="flex flex-1 items-center justify-center py-20 text-xs uppercase tracking-[0.25em] text-[var(--muted)]">
-          Loading Studio Fitting Room...
-        </div>
-      }
-    >
+    <Suspense fallback={<BrandLoader />}>
       <TryOnLoader params={params} />
     </Suspense>
   );

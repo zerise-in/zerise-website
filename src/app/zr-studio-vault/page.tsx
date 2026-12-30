@@ -31,6 +31,7 @@ import {
 } from "@/types/product";
 import { TactileButton } from "@/components/TactileButton";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
+import { BrandLoader } from "@/components/Preloader";
 
 const ADMIN_EMAILS = ["shanmaxshaji@gmail.com", "zerise.in@gmail.com"];
 const ALL_SIZES = ["XS", "S", "M", "L", "XL", "XXL", "Free Size"];
@@ -535,13 +536,7 @@ export default function AdminVaultPage() {
   }, [analytics.topProducts]);
 
   if (authLoading) {
-    return (
-      <main className="mx-auto flex w-full max-w-4xl flex-1 items-center justify-center py-20">
-        <p className="text-xs uppercase tracking-[0.25em] text-[var(--muted)]">
-          Verifying Studio Vault Access...
-        </p>
-      </main>
-    );
+    return <BrandLoader />;
   }
 
   if (!userEmail) {

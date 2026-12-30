@@ -2,10 +2,11 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Search, Sparkles, X } from "lucide-react";
+import { ArrowRight, Search, X } from "lucide-react";
 import { CATEGORIES, Product, categoryToSlug } from "@/types/product";
 import { ProductCard } from "./ProductCard";
 import { TactileButton } from "./TactileButton";
+import { ZeriseLogo } from "./ZeriseLogo";
 
 interface StorefrontProps {
   products: Product[];
@@ -181,9 +182,8 @@ export function Storefront({ products }: StorefrontProps) {
                         <span>Explore Look</span>
                         <ArrowRight className="h-3.5 w-3.5" />
                       </span>
-                      <span className="liquid-glass inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-xs font-medium text-[var(--fg)]">
-                        <Sparkles className="h-3.5 w-3.5 text-[#D4AF37]" />
-                        <span>AI Try-On Ready</span>
+                      <span className="inline-flex min-h-[44px] items-center rounded-full border border-black/10 bg-white px-5 text-xs font-extrabold uppercase tracking-wider shadow-sm">
+                        <span className="text-gold-flash">AI Try-On Ready</span>
                       </span>
                     </div>
                   </div>
@@ -272,8 +272,9 @@ export function Storefront({ products }: StorefrontProps) {
           {/* Zérise Products (Direct Reselling) */}
           <section id="zerise-products" className="scroll-mt-24">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-medium tracking-tight text-[var(--fg)] sm:text-xl">
-                Zérise Products
+              <h2 className="flex items-center gap-2 text-lg font-medium tracking-tight text-[var(--fg)] sm:text-xl">
+                <ZeriseLogo height={18} forceTheme="light" />
+                <span>Products</span>
               </h2>
               <Link
                 href="/category/zerise-products"

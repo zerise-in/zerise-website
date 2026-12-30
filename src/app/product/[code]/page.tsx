@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { Product } from "@/types/product";
 import { ProductDetailView } from "@/components/ProductDetailView";
+import { BrandLoader } from "@/components/Preloader";
 
 async function ProductDetailLoader({
   params,
@@ -75,13 +76,7 @@ export default function ProductPage({
   params: Promise<{ code: string }>;
 }) {
   return (
-    <Suspense
-      fallback={
-        <div className="flex flex-1 items-center justify-center py-20 text-xs uppercase tracking-[0.25em] text-[var(--muted)]">
-          Loading Product...
-        </div>
-      }
-    >
+    <Suspense fallback={<BrandLoader />}>
       <ProductDetailLoader params={params} />
     </Suspense>
   );

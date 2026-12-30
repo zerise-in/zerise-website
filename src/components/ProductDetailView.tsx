@@ -11,12 +11,12 @@ import {
   Copy,
   MessageCircle,
   Ruler,
-  Sparkles,
 } from "lucide-react";
 import { Product, categoryToSlug } from "@/types/product";
 import { TactileButton } from "./TactileButton";
 import { SizeGuideModal } from "./SizeGuideModal";
 import { ProductCard } from "./ProductCard";
+import { ZeriseLogo } from "./ZeriseLogo";
 
 interface ProductDetailViewProps {
   product: Product;
@@ -155,12 +155,6 @@ export function ProductDetailView({
               </div>
             )}
 
-            {discountPercent > 0 && (
-              <span className="absolute left-3.5 top-3.5 rounded-full bg-[#D4AF37] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-[#0A0A0A]">
-                {discountPercent}% OFF
-              </span>
-            )}
-
             {images.length > 1 && (
               <>
                 {activeImage > 0 && (
@@ -219,12 +213,14 @@ export function ProductDetailView({
           {/* Header Block */}
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="liquid-glass rounded-full px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--fg)]">
-                  {product.product_type === "affiliate" && product.platform
-                    ? product.platform
-                    : "Zérise Studio"}
-                </span>
+              <div className="flex items-center gap-2.5">
+                {product.product_type === "affiliate" && product.platform ? (
+                  <span className="liquid-glass rounded-full px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--fg)]">
+                    {product.platform}
+                  </span>
+                ) : (
+                  <ZeriseLogo height={16} forceTheme="light" />
+                )}
                 <span className="text-[11px] uppercase tracking-[0.18em] text-[var(--muted)]">
                   {product.category}
                 </span>
@@ -254,10 +250,10 @@ export function ProductDetailView({
             )}
           </div>
 
-          {/* Pricing Block */}
-          <div className="liquid-glass rounded-2xl p-4">
+          {/* Pricing Block (Bold % OFF right in description/pricing block) */}
+          <div className="liquid-glass-card rounded-2xl p-4">
             <div className="flex flex-wrap items-baseline gap-3">
-              <span className="text-2xl font-semibold tracking-tight text-[var(--fg)]">
+              <span className="text-2xl font-bold tracking-tight text-[var(--fg)]">
                 ₹{product.discounted_price.toLocaleString("en-IN")}
               </span>
               {product.original_price > product.discounted_price && (
@@ -266,7 +262,7 @@ export function ProductDetailView({
                 </span>
               )}
               {discountPercent > 0 && (
-                <span className="rounded-full bg-[#D4AF37] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#0A0A0A]">
+                <span className="text-base font-extrabold tracking-tight text-[#D4AF37]">
                   {discountPercent}% OFF
                 </span>
               )}
@@ -357,10 +353,11 @@ export function ProductDetailView({
               >
                 <TactileButton
                   type="button"
-                  className="liquid-glass flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full px-6 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--fg)] hover:border-[#D4AF37]"
+                  className="flex min-h-[50px] w-full items-center justify-center rounded-full border border-black/10 bg-white px-6 text-xs font-extrabold uppercase tracking-[0.18em] shadow-sm hover:border-[#D4AF37]"
                 >
-                  <Sparkles className="h-4 w-4 text-[#D4AF37]" />
-                  <span>Wear It Out • Try On Me</span>
+                  <span className="text-gold-flash">
+                    Wear It Out • Try On Me
+                  </span>
                 </TactileButton>
               </Link>
             )}
@@ -529,10 +526,9 @@ export function ProductDetailView({
             <Link href={`/try-on/${encodeURIComponent(product.product_code)}`}>
               <TactileButton
                 type="button"
-                className="liquid-glass flex min-h-[44px] items-center gap-1 rounded-full border-[#D4AF37] px-3.5 text-[11px] font-semibold text-[#D4AF37]"
+                className="flex min-h-[44px] items-center justify-center rounded-full border border-black/10 bg-white px-4 text-[11px] font-extrabold uppercase tracking-wider shadow-sm"
               >
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>Try On</span>
+                <span className="text-gold-flash">Try On</span>
               </TactileButton>
             </Link>
           )}

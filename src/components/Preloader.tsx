@@ -48,7 +48,7 @@ export function Preloader() {
           initial={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.35, ease: "easeInOut" }}
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-[var(--bg)]"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-white"
           aria-label="Loading zérise"
         >
           <motion.div
@@ -58,7 +58,7 @@ export function Preloader() {
             className="relative flex items-center justify-center"
             style={{ width: logoWidth, height: logoHeight }}
           >
-            <ZeriseLogo height={logoHeight} />
+            <ZeriseLogo height={logoHeight} forceTheme="light" />
 
             {/* Tight 4-point golden star sparkle strictly on the `i`-dot (56.4%, 9.2%) */}
             <div
@@ -90,6 +90,44 @@ export function Preloader() {
 }
 
 /**
+ * Reusable full-area brand loader (replaces all static "Loading..." text).
+ */
+export function BrandLoader() {
+  const logoHeight = 48;
+  const logoWidth = Math.round(logoHeight * (1503 / 579));
+
+  return (
+    <div
+      className="flex min-h-[55vh] w-full flex-1 items-center justify-center"
+      aria-label="Loading zérise"
+    >
+      <div
+        className="relative flex items-center justify-center"
+        style={{ width: logoWidth, height: logoHeight }}
+      >
+        <ZeriseLogo height={logoHeight} forceTheme="light" />
+        <div
+          className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
+          style={{ left: "56.4%", top: "9.2%" }}
+        >
+          <motion.div
+            animate={{
+              opacity: [0.3, 1, 0.3],
+              scale: [0.7, 1.3, 0.7],
+              rotate: [0, 90, 180],
+            }}
+            transition={{ duration: 1.4, repeat: Infinity, ease: "easeInOut" }}
+            className="flex h-4 w-4 items-center justify-center"
+          >
+            <FourPointSparkle className="h-4 w-4 drop-shadow-[0_0_6px_rgba(212,175,55,0.85)]" />
+          </motion.div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
  * Compact golden `i`-dot sparkle loader for AI Virtual Try-On processing.
  */
 export function GoldDotLoader({
@@ -99,19 +137,9 @@ export function GoldDotLoader({
 }) {
   return (
     <div className="flex flex-col items-center justify-center gap-4 py-8">
-      <motion.div
-        animate={{
-          scale: [0.85, 1.25, 0.85],
-          rotate: [0, 90, 180],
-          opacity: [0.75, 1, 0.75],
-        }}
-        transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
-        className="flex h-8 w-8 items-center justify-center"
-      >
-        <FourPointSparkle className="h-7 w-7 drop-shadow-[0_0_8px_rgba(212,175,55,0.75)]" />
-      </motion.div>
+      <BrandLoader />
       {label && (
-        <p className="text-xs uppercase tracking-[0.22em] text-[var(--muted)]">
+        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--muted)]">
           {label}
         </p>
       )}

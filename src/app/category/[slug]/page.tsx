@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { Product, slugToCategory } from "@/types/product";
 import { CategoryView } from "@/components/CategoryView";
+import { BrandLoader } from "@/components/Preloader";
 
 async function CategoryLoader({
   params,
@@ -50,13 +51,7 @@ export default function CategoryPage({
   params: Promise<{ slug: string }>;
 }) {
   return (
-    <Suspense
-      fallback={
-        <div className="flex flex-1 items-center justify-center py-20 text-xs uppercase tracking-[0.25em] text-[var(--muted)]">
-          Loading Category...
-        </div>
-      }
-    >
+    <Suspense fallback={<BrandLoader />}>
       <CategoryLoader params={params} />
     </Suspense>
   );

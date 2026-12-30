@@ -11,7 +11,6 @@ import {
   LogOut,
   Mail,
   ShieldCheck,
-  Sparkles,
   Volume2,
   VolumeX,
   X,
@@ -19,6 +18,8 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { TactileButton } from "@/components/TactileButton";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
+import { BrandLoader } from "@/components/Preloader";
+import { ZeriseLogo } from "@/components/ZeriseLogo";
 import { isSoundMuted, setSoundMuted } from "@/lib/sound";
 
 interface Profile {
@@ -218,20 +219,15 @@ export default function AccountPage() {
   };
 
   if (loading) {
-    return (
-      <main className="mx-auto flex w-full max-w-3xl flex-1 items-center justify-center px-4 py-20">
-        <p className="text-xs uppercase tracking-[0.25em] text-[var(--muted)]">
-          Loading...
-        </p>
-      </main>
-    );
+    return <BrandLoader />;
   }
 
   if (!profile) {
     return (
       <main className="mx-auto w-full max-w-md px-4 py-14 sm:px-6">
-        <h1 className="text-3xl font-light tracking-tight text-[var(--fg)]">
-          Sign in to Zérise
+        <h1 className="flex items-center gap-2.5 text-3xl font-light tracking-tight text-[var(--fg)]">
+          <span>Sign in to</span>
+          <ZeriseLogo height={24} forceTheme="light" />
         </h1>
         <p className="mt-2 text-xs leading-relaxed text-[var(--muted)]">
           Unlock 10 daily Virtual Try-On credits, claim +5 bonus credits with a friend&rsquo;s referral code, and view your verified privacy receipts.
@@ -356,7 +352,6 @@ export default function AccountPage() {
             <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--fg)]">
               Wear It Out Credits
             </h2>
-            <Sparkles className="h-4 w-4 text-[#D4AF37]" />
           </div>
           <p className="mt-4 text-3xl font-light text-[var(--fg)]">
             {dailyRemaining}{" "}

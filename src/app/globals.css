@@ -74,3 +74,17 @@ body {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Bold Black <-> Gold attention flash for CTA button text */
+@keyframes goldTextFlash {
+  0%, 100% {
+    color: #0a0a0a;
+  }
+  50% {
+    color: #d4af37;
+  }
+}
+
+.text-gold-flash {
+  animation: goldTextFlash 1.6s ease-in-out infinite;
+}

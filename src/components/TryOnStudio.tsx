@@ -8,7 +8,6 @@ import {
   Download,
   MessageCircle,
   ShieldCheck,
-  Sparkles,
   Upload,
 } from "lucide-react";
 import { Product } from "@/types/product";
@@ -203,10 +202,11 @@ export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
               type="button"
               disabled={!personPreview || loading}
               onClick={handleGenerate}
-              className="mt-4 flex w-full items-center justify-center gap-2 bg-[var(--fg)] px-5 py-3 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--bg)]"
+              className="mt-4 flex min-h-[48px] w-full items-center justify-center rounded-full border border-black/10 bg-white px-5 text-xs font-extrabold uppercase tracking-[0.2em] shadow-sm"
             >
-              <Sparkles className="h-3.5 w-3.5 text-[#D4AF37]" />
-              <span>{loading ? "Processing..." : "Wear It Out"}</span>
+              <span className="text-gold-flash">
+                {loading ? "Processing..." : "Wear It Out"}
+              </span>
             </TactileButton>
 
             {errorMsg && (
@@ -328,8 +328,7 @@ export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
               </div>
             ) : (
               <div className="text-center">
-                <Sparkles className="mx-auto h-6 w-6 text-[#D4AF37]" />
-                <p className="mt-3 text-xs uppercase tracking-[0.22em] text-[var(--muted)]">
+                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--muted)]">
                   Studio Fitting Room
                 </p>
                 <p className="mt-1.5 text-xs text-[var(--muted)]">
