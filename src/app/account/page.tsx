@@ -225,9 +225,9 @@ export default function AccountPage() {
   if (!profile) {
     return (
       <main className="mx-auto w-full max-w-md px-4 py-14 sm:px-6">
-        <h1 className="flex items-center gap-2.5 text-3xl font-light tracking-tight text-[var(--fg)]">
+        <h1 className="flex items-baseline gap-2.5 text-3xl font-light tracking-tight text-[var(--fg)]">
           <span>Sign in to</span>
-          <ZeriseLogo height={24} forceTheme="light" />
+          <ZeriseLogo height={22} forceTheme="light" className="translate-y-[3px]" />
         </h1>
         <p className="mt-2 text-xs leading-relaxed text-[var(--muted)]">
           Unlock 10 daily Virtual Try-On credits, claim +5 bonus credits with a friend&rsquo;s referral code, and view your verified privacy receipts.

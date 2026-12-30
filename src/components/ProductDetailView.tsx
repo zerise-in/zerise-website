@@ -30,6 +30,7 @@ export function ProductDetailView({
   whatsappNumber,
 }: ProductDetailViewProps) {
   const [activeImage, setActiveImage] = useState(0);
+  const [activeColorIdx, setActiveColorIdx] = useState<number | null>(null);
   const [selectedSize, setSelectedSize] = useState<string>(
     product.sizes?.[0] ?? "Free Size"
   );
@@ -40,7 +41,17 @@ export function ProductDetailView({
   >("details");
   const galleryRef = useRef<HTMLDivElement>(null);
 
-  const images = product.image_urls?.length > 0 ? product.image_urls : [];
+  const colorVariants = product.color_variants ?? [];
+  const activeVariant =
+    activeColorIdx !== null ? colorVariants[activeColorIdx] : null;
+  const selectedColorName = activeVariant?.name || product.color_tag || "";
+
+  const images =
+    activeVariant && activeVariant.image_urls.length > 0
+      ? activeVariant.image_urls
+      : product.image_urls?.length > 0
+      ? product.image_urls
+      : [];
   const discountPercent =
     product.original_price > product.discounted_price
       ? Math.round(
@@ -89,7 +100,7 @@ export function ProductDetailView({
   };
 
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
-    `Hi ZÉRISE! I'd like to order ${product.product_code} — ${product.title} (Size: ${selectedSize}, Price: ₹${product.discounted_price.toLocaleString("en-IN")}).`
+    `Hi ZÉRISE! I'd like to order ${product.product_code} — ${product.title} (Size: ${selectedSize}${selectedColorName ? `, Color: ${selectedColorName}` : ""}, Price: ₹${product.discounted_price.toLocaleString("en-IN")}).`
   )}`;
 
   const specRows = [
@@ -271,6 +282,58 @@ export function ProductDetailView({
               Inclusive of all taxes
             </p>
           </div>
+
+          {/* Color Variations Swatches (Screenshot 3 inspired) */}
+          {colorVariants.length > 0 && (
+            <div>
+              <span className="mb-2.5 block text-xs font-semibold uppercase tracking-[0.18em] text-[var(--fg)]">
+                Color{selectedColorName ? `: ${selectedColorName}` : ""}
+              </span>
+              <div className="flex flex-wrap items-center gap-2.5">
+                {product.image_urls?.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveColorIdx(null);
+                      setActiveImage(0);
+                    }}
+                    className={`flex min-h-[44px] items-center gap-2 rounded-full border px-3.5 text-xs font-medium ${
+                      activeColorIdx === null
+                        ? "border-[#D4AF37] bg-[#D4AF37]/10 text-[var(--fg)]"
+                        : "border-[var(--border)] text-[var(--muted)]"
+                    }`}
+                  >
+                    <span>{product.color_tag || "Default"}</span>
+                  </button>
+                )}
+                {colorVariants.map((cv, idx) => {
+                  const active = activeColorIdx === idx;
+                  return (
+                    <button
+                      key={`${cv.name}-${idx}`}
+                      type="button"
+                      onClick={() => {
+                        setActiveColorIdx(idx);
+                        setActiveImage(0);
+                      }}
+                      aria-label={`Select color ${cv.name}`}
+                      className={`flex min-h-[44px] items-center gap-2 rounded-full border px-3.5 text-xs font-medium ${
+                        active
+                          ? "border-[#D4AF37] bg-[#D4AF37]/10 text-[var(--fg)]"
+                          : "border-[var(--border)] text-[var(--fg)]"
+                      }`}
+                    >
+                      <span
+                        className="h-4 w-4 rounded-full border border-black/20"
+                        style={{ backgroundColor: cv.hex }}
+                      />
+                      <span>{cv.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Size Selector Pills */}
           {product.sizes && product.sizes.length > 0 && (

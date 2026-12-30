@@ -33,6 +33,12 @@ export function slugToCategory(slug: string): string {
   return found ?? slug.replace(/-/g, " ");
 }
 
+export interface ColorVariant {
+  name: string;
+  hex: string;
+  image_urls: string[];
+}
+
 export interface Product {
   id: string;
   product_code: string; // e.g. 'ZR-001'
@@ -47,6 +53,7 @@ export interface Product {
   fit_type: string | null;
   fabric: string | null;
   color_tag: string | null;
+  color_variants?: ColorVariant[];
   occasion: string | null;
   care_instructions: string | null;
   shipping_note: string | null;

@@ -24,6 +24,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import {
   CATEGORIES,
+  ColorVariant,
   Product,
   ProductType,
   AffiliatePlatform,
@@ -114,6 +115,10 @@ export default function AdminVaultPage() {
   const [tryonEnabled, setTryonEnabled] = useState(true);
   const [isActive, setIsActive] = useState(true);
   const [imageUrls, setImageUrls] = useState<string[]>([]);
+  const [colorVariants, setColorVariants] = useState<ColorVariant[]>([]);
+  const [variantName, setVariantName] = useState("");
+  const [variantHex, setVariantHex] = useState("#0A0A0A");
+  const [variantImagesText, setVariantImagesText] = useState("");
   const [manualImageText, setManualImageText] = useState("");
   const [extracting, setExtracting] = useState(false);
   const [extractMsg, setExtractMsg] = useState<string | null>(null);
@@ -245,19 +250,31 @@ export default function AdminVaultPage() {
       if (!res.ok) {
         setExtractMsg(data.error || "Extraction failed.");
       } else {
+        if (data.platform) setPlatform(data.platform);
         if (data.title && !title) setTitle(data.title);
         if (data.description && !description) setDescription(data.description);
+        if (data.category) setCategory(data.category);
+        if (data.gender) setGender(data.gender);
+        if (data.color_tag && !colorTag) setColorTag(data.color_tag);
+        if (data.fit_type) setFitType(data.fit_type);
+        if (data.occasion) setOccasion(data.occasion);
+        if (data.fabric && !fabric) setFabric(data.fabric);
+        if (data.shipping_note && !shippingNote) setShippingNote(data.shipping_note);
+        if (data.discounted_price && !discountedPrice) {
+          setDiscountedPrice(String(data.discounted_price));
+        }
+        if (data.original_price && !originalPrice) {
+          setOriginalPrice(String(data.original_price));
+        }
         if (Array.isArray(data.image_urls) && data.image_urls.length > 0) {
           setImageUrls((prev) =>
             Array.from(new Set([...prev, ...data.image_urls]))
           );
-          setExtractMsg(`Extracted ${data.image_urls.length} image(s).`);
-        } else {
-          setExtractMsg(
-            data.message ||
-              "No images auto-detected. Paste direct image URLs below."
-          );
         }
+        setExtractMsg(
+          data.message ||
+            `Auto-filled product details (${data.image_urls?.length || 0} images).`
+        );
       }
     } catch {
       setExtractMsg("Network error. Paste direct image URLs below.");
@@ -319,8 +336,23 @@ export default function AdminVaultPage() {
     setTryonEnabled(true);
     setIsActive(true);
     setImageUrls([]);
+    setColorVariants([]);
+    setVariantName("");
+    setVariantImagesText("");
     setManualImageText("");
     setExtractMsg(null);
+  };
+
+  const handleAddColorVariant = () => {
+    const name = variantName.trim();
+    const urls = variantImagesText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => /^https?:\/\//i.test(l));
+    if (!name || urls.length === 0) return;
+    setColorVariants((prev) => [...prev, { name, hex: variantHex, image_urls: urls }]);
+    setVariantName("");
+    setVariantImagesText("");
   };
 
   const handleSaveProduct = async (e: React.FormEvent) => {
@@ -347,6 +379,7 @@ export default function AdminVaultPage() {
       fit_type: fitType,
       fabric: fabric.trim() || null,
       color_tag: colorTag.trim() || null,
+      color_variants: colorVariants,
       occasion,
       care_instructions: careInstructions.trim() || null,
       shipping_note: shippingNote.trim() || null,
@@ -400,6 +433,7 @@ export default function AdminVaultPage() {
     setFitType(p.fit_type ?? "Oversized");
     setFabric(p.fabric ?? "");
     setColorTag(p.color_tag ?? "");
+    setColorVariants(p.color_variants ?? []);
     setOccasion(p.occasion ?? "Casual");
     setCareInstructions(p.care_instructions ?? "");
     setShippingNote(p.shipping_note ?? "");
@@ -1291,6 +1325,80 @@ export default function AdminVaultPage() {
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>Add URLs</span>
+                  </TactileButton>
+                </div>
+              </div>
+
+              {/* Color Variations Builder */}
+              <div className="md:col-span-3 space-y-3 border-t border-[var(--border)] pt-4">
+                <label className="block text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                  Color Variations (Optional — Switchable Swatches on Product Page)
+                </label>
+
+                {colorVariants.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {colorVariants.map((cv, idx) => (
+                      <div
+                        key={`${cv.name}-${idx}`}
+                        className="flex items-center gap-2 rounded-full border border-[var(--border)] bg-white/80 px-3 py-1.5 text-xs"
+                      >
+                        <span
+                          className="h-3.5 w-3.5 rounded-full border border-black/20"
+                          style={{ backgroundColor: cv.hex }}
+                        />
+                        <span className="font-medium text-[var(--fg)]">
+                          {cv.name} ({cv.image_urls.length} imgs)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setColorVariants((prev) =>
+                              prev.filter((_, i) => i !== idx)
+                            )
+                          }
+                          className="text-[var(--muted)] hover:text-[#D4AF37]"
+                          aria-label={`Remove ${cv.name}`}
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+                  <input
+                    type="text"
+                    value={variantName}
+                    onChange={(e) => setVariantName(e.target.value)}
+                    placeholder="Color name (e.g. Olive)"
+                    className="min-h-[44px] rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 text-xs text-[var(--fg)] sm:col-span-3"
+                  />
+                  <div className="flex min-h-[44px] items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 sm:col-span-2">
+                    <input
+                      type="color"
+                      value={variantHex}
+                      onChange={(e) => setVariantHex(e.target.value)}
+                      aria-label="Color swatch"
+                      className="h-6 w-6 cursor-pointer border-0 bg-transparent"
+                    />
+                    <span className="font-mono text-[11px] text-[var(--muted)]">
+                      {variantHex}
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    value={variantImagesText}
+                    onChange={(e) => setVariantImagesText(e.target.value)}
+                    placeholder="Image URL for this color"
+                    className="min-h-[44px] rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 font-mono text-xs text-[var(--fg)] sm:col-span-5"
+                  />
+                  <TactileButton
+                    type="button"
+                    onClick={handleAddColorVariant}
+                    className="min-h-[44px] rounded-full border border-[var(--border)] px-4 text-xs font-semibold uppercase tracking-wider text-[var(--fg)] hover:border-[#D4AF37] sm:col-span-2"
+                  >
+                    + Add Color
                   </TactileButton>
                 </div>
               </div>
