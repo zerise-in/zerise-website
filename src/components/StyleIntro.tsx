@@ -1,8 +1,14 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { Coda } from "next/font/google";
 import { AnimatePresence, motion } from "framer-motion";
 import { TactileButton } from "./TactileButton";
+
+const coda = Coda({
+  weight: ["800"],
+  subsets: ["latin"],
+});
 
 interface StyleIntroProps {
   heroVideoUrl?: string | null;
@@ -61,38 +67,17 @@ export function StyleIntro({ heroVideoUrl }: StyleIntroProps) {
 
           {/* Foreground Content */}
           <div className="pb-safe relative z-10 mx-auto w-full max-w-lg px-6 pb-8 text-center sm:pb-12">
-            {/* 4-point Gold Sparkle */}
-            <svg
-              viewBox="0 0 24 24"
-              fill="#D4AF37"
-              className="mx-auto mb-3 h-7 w-7 drop-shadow-[0_2px_8px_rgba(212,175,55,0.6)]"
-              aria-hidden="true"
-            >
-              <path d="M12 0L14.6 9.4L24 12L14.6 14.6L12 24L9.4 14.6L0 12L9.4 9.4L12 0Z" />
-            </svg>
-
             <h1 className="text-3xl font-bold tracking-tight text-white sm:text-5xl">
               Style Never Stops.
             </h1>
 
-            {/* Realistic Glossy Pill Button */}
+            {/* Normal Liquid Glass Pill Button with Coda Bold Uppercase + Black/Gold Flash */}
             <TactileButton
               type="button"
               onClick={handleStart}
-              className="relative mt-6 flex min-h-[56px] w-full items-center justify-center overflow-hidden rounded-full border border-white/80 bg-white/85 px-6 text-sm font-bold tracking-wide text-[#0A0A0A] backdrop-blur-xl"
-              style={{
-                background:
-                  "linear-gradient(180deg, rgba(255,255,255,0.98) 0%, rgba(242,242,245,0.88) 52%, rgba(225,225,230,0.82) 100%)",
-                boxShadow:
-                  "inset 0 2px 2px rgba(255,255,255,1), inset 0 -3px 6px rgba(0,0,0,0.14), 0 14px 34px rgba(0,0,0,0.35)",
-              }}
+              className={`${coda.className} liquid-glass mt-6 flex min-h-[54px] w-full items-center justify-center rounded-full px-6 text-sm font-extrabold uppercase tracking-[0.2em]`}
             >
-              {/* Top Gloss Specular Reflection */}
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-3 top-1 h-[44%] rounded-full bg-white/65 blur-[0.5px]"
-              />
-              <span className="relative z-10">Let&apos;s Start</span>
+              <span className="text-gold-flash">LET&apos;S START</span>
             </TactileButton>
           </div>
         </motion.section>
