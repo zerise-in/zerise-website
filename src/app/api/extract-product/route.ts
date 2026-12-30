@@ -69,59 +69,72 @@ function toTitleCase(str: string): string {
     .join(" ");
 }
 
-function parseDetailsFromUrl(targetUrl: string) {
+function parseDetailsFromTextAndUrl(targetUrl: string, extraText = "") {
   let platform: "myntra" | "meesho" | null = null;
   const lowerUrl = targetUrl.toLowerCase();
   if (lowerUrl.includes("myntra.com")) platform = "myntra";
   else if (lowerUrl.includes("meesho.com")) platform = "meesho";
 
   let slugText = "";
+  let brand = "";
   try {
     const u = new URL(targetUrl);
     const parts = u.pathname.split("/").filter(Boolean);
-    // Myntra: /category/brand/product-slug/id/buy
-    // Meesho: /product-slug/p/id
     const meaningful = parts.filter(
       (p) => !/^\d+$/.test(p) && p !== "buy" && p !== "p" && p.length > 2
     );
+    if (meaningful.length >= 2 && platform === "myntra") {
+      brand = toTitleCase(meaningful[1].replace(/[-_]+/g, " "));
+    }
     slugText = meaningful[meaningful.length - 1] || meaningful.join(" ");
   } catch {
     slugText = "";
   }
 
   const cleanWords = slugText.replace(/[-_]+/g, " ").trim();
-  const lower = `${lowerUrl} ${cleanWords.toLowerCase()}`;
+  const combined = `${lowerUrl} ${cleanWords.toLowerCase()} ${extraText.toLowerCase()}`;
 
-  // Category detection
+  // Category & Sub-Category
   let category = "Shirts";
-  if (/\b(oversized[- ]?t[- ]?shirt|oversized[- ]?tee|drop[- ]?shoulder)\b/i.test(lower)) {
+  let sub_category = "Editorial Essential";
+  if (/\b(oversized[- ]?t[- ]?shirt|oversized[- ]?tee|drop[- ]?shoulder)\b/i.test(combined)) {
     category = "Oversized Tees";
-  } else if (/\b(t[- ]?shirt|tee|polo)\b/i.test(lower)) {
+    sub_category = "Drop-Shoulder Tee";
+  } else if (/\b(t[- ]?shirt|tee|polo)\b/i.test(combined)) {
     category = "T-Shirts";
-  } else if (/\b(kurta|kurti|ethnic)\b/i.test(lower)) {
+    sub_category = "Everyday Jersey";
+  } else if (/\b(kurta|kurti|ethnic)\b/i.test(combined)) {
     category = "Kurtas";
-  } else if (/\b(cargo|cargos)\b/i.test(lower)) {
+    sub_category = "Contemporary Ethnic";
+  } else if (/\b(cargo|cargos)\b/i.test(combined)) {
     category = "Cargos";
-  } else if (/\b(trouser|pant|chino|jean|denim)\b/i.test(lower)) {
+    sub_category = "Utility Cargo";
+  } else if (/\b(trouser|pant|chino|jean|denim)\b/i.test(combined)) {
     category = "Trousers";
-  } else if (/\b(jacket|blazer|coat|bomber|shacket)\b/i.test(lower)) {
+    sub_category = /\bdenim|jean\b/i.test(combined) ? "Denim" : "Tailored Trousers";
+  } else if (/\b(jacket|blazer|coat|bomber|shacket)\b/i.test(combined)) {
     category = "Jackets";
-  } else if (/\b(hoodie|sweatshirt|pullover)\b/i.test(lower)) {
+    sub_category = /\bblazer\b/i.test(combined) ? "Tailored Blazer" : "Outerwear";
+  } else if (/\b(hoodie|sweatshirt|pullover)\b/i.test(combined)) {
     category = "Hoodies";
-  } else if (/\b(co-?ord|coord|set)\b/i.test(lower)) {
+    sub_category = "Heavyweight Fleece";
+  } else if (/\b(co-?ord|coord|set)\b/i.test(combined)) {
     category = "Co-ords";
-  } else if (/\b(watch|belt|bag|cap|sunglass|jewel|accessor)\b/i.test(lower)) {
+    sub_category = "Matching Set";
+  } else if (/\b(watch|belt|bag|cap|sunglass|jewel|accessor)\b/i.test(combined)) {
     category = "Accessories";
-  } else if (/\b(shirt)\b/i.test(lower)) {
+    sub_category = "Studio Accent";
+  } else if (/\b(shirt)\b/i.test(combined)) {
     category = "Shirts";
+    sub_category = /\blinen\b/i.test(combined) ? "Linen Shirt" : "Casual Shirt";
   }
 
-  // Gender detection
+  // Gender
   let gender = "Unisex";
-  if (/\b(women|woman|girls|ladies|womens)\b/i.test(lower)) gender = "Women";
-  else if (/\b(men|man|boys|mens)\b/i.test(lower)) gender = "Men";
+  if (/\b(women|woman|girls|ladies|womens)\b/i.test(combined)) gender = "Women";
+  else if (/\b(men|man|boys|mens)\b/i.test(combined)) gender = "Men";
 
-  // Color detection
+  // Color
   const COLORS = [
     "Black",
     "White",
@@ -143,51 +156,84 @@ function parseDetailsFromUrl(targetUrl: string) {
   ];
   let color_tag = "";
   for (const c of COLORS) {
-    if (new RegExp(`\\b${c}\\b`, "i").test(lower)) {
+    if (new RegExp(`\\b${c}\\b`, "i").test(combined)) {
       color_tag = c;
       break;
     }
   }
 
-  // Fit detection
+  // Fit
   let fit_type = "Regular";
-  if (/\boversized\b/i.test(lower)) fit_type = "Oversized";
-  else if (/\brelaxed\b/i.test(lower)) fit_type = "Relaxed";
-  else if (/\bboxy\b/i.test(lower)) fit_type = "Boxy";
-  else if (/\bslim\b/i.test(lower)) fit_type = "Slim";
+  if (/\boversized\b/i.test(combined)) fit_type = "Oversized";
+  else if (/\brelaxed\b/i.test(combined)) fit_type = "Relaxed";
+  else if (/\bboxy\b/i.test(combined)) fit_type = "Boxy";
+  else if (/\bslim\b/i.test(combined)) fit_type = "Slim";
 
-  // Occasion detection
+  // Occasion
   let occasion = "Casual";
-  if (/\bformal\b/i.test(lower)) occasion = "Formal";
-  else if (/\bfestive\b/i.test(lower)) occasion = "Festive";
-  else if (/\bparty\b/i.test(lower)) occasion = "Party";
-  else if (/\bstreetwear\b/i.test(lower)) occasion = "Streetwear";
+  if (/\bformal\b/i.test(combined)) occasion = "Formal";
+  else if (/\bfestive\b/i.test(combined)) occasion = "Festive";
+  else if (/\bparty\b/i.test(combined)) occasion = "Party";
+  else if (/\bstreetwear\b/i.test(combined)) occasion = "Streetwear";
 
-  // Fabric detection
-  let fabric = "";
-  if (/\blinen\b/i.test(lower)) fabric = "Linen Blend";
-  else if (/\bcotton\b/i.test(lower)) fabric = "100% Cotton";
-  else if (/\bdenim\b/i.test(lower)) fabric = "Cotton Denim";
-  else if (/\bsilk\b/i.test(lower)) fabric = "Silk Blend";
-  else if (/\bwool\b/i.test(lower)) fabric = "Wool Blend";
+  // Fabric & Care Instructions
+  let fabric = "100% Cotton";
+  let care_instructions = "Machine wash cold on gentle cycle; dry in shade.";
+  if (/\blinen\b/i.test(combined)) {
+    fabric = "Linen Blend";
+    care_instructions = "Gentle cold hand wash; steam or warm iron.";
+  } else if (/\bdenim|jean\b/i.test(combined)) {
+    fabric = "Cotton Denim";
+    care_instructions = "Wash inside out in cold water; do not bleach.";
+  } else if (/\bsilk|satin\b/i.test(combined)) {
+    fabric = "Silk Blend";
+    care_instructions = "Dry clean only; store on padded hanger.";
+  } else if (/\bwool|blazer|trench\b/i.test(combined)) {
+    fabric = "Wool Blend";
+    care_instructions = "Dry clean recommended; steam lightly.";
+  } else if (/\bpolyester|viscose|rayon\b/i.test(combined)) {
+    fabric = "Poly-Viscose Blend";
+    care_instructions = "Cold gentle wash; do not tumble dry.";
+  }
+
+  const title = cleanWords ? toTitleCase(cleanWords) : "";
+  const caption = [brand, fit_type, color_tag, category]
+    .filter(Boolean)
+    .join(" • ");
+
+  const description = title
+    ? `${title} in ${color_tag || "classic"} ${fabric.toLowerCase()}. Designed with a ${fit_type.toLowerCase()} silhouette for ${occasion.toLowerCase()} styling.`
+    : "";
+
+  const highlights = [
+    `${fit_type} fit silhouette`,
+    `Crafted in ${fabric}`,
+    `Ideal for ${occasion} wear`,
+    care_instructions,
+  ];
 
   const shipping_note =
     platform === "myntra"
       ? "Fulfilled via Myntra. Standard Myntra delivery & easy 14-day return policy."
       : platform === "meesho"
       ? "Fulfilled via Meesho. Free delivery & 7-day easy return policy."
-      : "";
+      : "Standard courier delivery with tracking.";
 
   return {
     platform,
-    title: cleanWords ? toTitleCase(cleanWords) : "",
+    title,
+    caption,
+    description,
     category,
+    sub_category,
     gender,
     color_tag,
     fit_type,
     occasion,
     fabric,
+    care_instructions,
     shipping_note,
+    highlights,
   };
 }
 
@@ -211,10 +257,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const urlMeta = parseDetailsFromUrl(targetUrl);
     const images = new Set<string>();
     let title = "";
     let description = "";
+    let extraText = "";
     let originalPrice: number | null = null;
     let discountedPrice: number | null = null;
 
@@ -235,6 +281,7 @@ export async function POST(req: NextRequest) {
       if (res.ok) {
         const html = await res.text();
         if (!/Site Maintenance/i.test(html)) {
+          extraText = html.slice(0, 12000);
           title =
             extractMetaContent(html, "og:title") ||
             extractMetaContent(html, "twitter:title") ||
@@ -298,6 +345,7 @@ export async function POST(req: NextRequest) {
         if (jinaRes.ok) {
           const text = await jinaRes.text();
           if (!/Site Maintenance/i.test(text)) {
+            extraText = text.slice(0, 8000);
             if (!title) {
               const titleMatch = text.match(/^Title:\s*(.+)$/m);
               if (titleMatch?.[1]) title = titleMatch[1].trim();
@@ -312,21 +360,21 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const parsed = parseDetailsFromTextAndUrl(targetUrl, `${title} ${description} ${extraText}`);
     const imageList = Array.from(images).slice(0, 10);
-    const finalTitle = (title || urlMeta.title).slice(0, 140);
 
     return NextResponse.json({
-      ...urlMeta,
+      ...parsed,
       blocked: imageList.length === 0,
-      title: finalTitle,
-      description: description.slice(0, 320),
+      title: (title || parsed.title).slice(0, 140),
+      description: (description || parsed.description).slice(0, 320),
       original_price: originalPrice,
       discounted_price: discountedPrice,
       image_urls: imageList,
       message:
         imageList.length === 0
-          ? "Auto-filled product details from URL! Myntra/Meesho blocked server image scraping — paste direct image URLs (one per line) below."
-          : `Auto-filled details & extracted ${imageList.length} image(s).`,
+          ? "Auto-filled all product, fabric, care & shipping details! Myntra/Meesho blocked server image scraping — paste direct image URLs below."
+          : `Auto-filled all product details & extracted ${imageList.length} image(s).`,
     });
   } catch {
     return NextResponse.json(

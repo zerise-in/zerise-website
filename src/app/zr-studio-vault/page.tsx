@@ -252,14 +252,22 @@ export default function AdminVaultPage() {
       } else {
         if (data.platform) setPlatform(data.platform);
         if (data.title && !title) setTitle(data.title);
+        if (data.caption && !caption) setCaption(data.caption);
         if (data.description && !description) setDescription(data.description);
         if (data.category) setCategory(data.category);
+        if (data.sub_category && !subCategory) setSubCategory(data.sub_category);
         if (data.gender) setGender(data.gender);
         if (data.color_tag && !colorTag) setColorTag(data.color_tag);
         if (data.fit_type) setFitType(data.fit_type);
         if (data.occasion) setOccasion(data.occasion);
         if (data.fabric && !fabric) setFabric(data.fabric);
+        if (data.care_instructions && !careInstructions) {
+          setCareInstructions(data.care_instructions);
+        }
         if (data.shipping_note && !shippingNote) setShippingNote(data.shipping_note);
+        if (Array.isArray(data.highlights) && data.highlights.length > 0 && !highlightsText) {
+          setHighlightsText(data.highlights.join("\n"));
+        }
         if (data.discounted_price && !discountedPrice) {
           setDiscountedPrice(String(data.discounted_price));
         }
