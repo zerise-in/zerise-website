@@ -201,11 +201,67 @@ export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
             <h2 className="text-lg font-light tracking-tight text-[var(--fg)]">
               Upload Your Photo
             </h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">
-              Stand facing forward in good lighting. Processed in temporary memory and wiped within 60 seconds.
+            <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
+              Follow this quick pose guide for accurate results. Wiped within 60 seconds.
             </p>
 
-            <label className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border)] bg-white/70 px-4 py-8 text-center transition-colors hover:border-[#D4AF37]">
+            {/* Do's & Don'ts Liquid Glass Guide */}
+            <div className="mt-4 grid grid-cols-3 gap-2.5">
+              {[
+                {
+                  src: "/guide-do.jpg",
+                  badge: "DO",
+                  caption: "Arms Relaxed",
+                  isDo: true,
+                },
+                {
+                  src: "/guide-dont-crossed.jpg",
+                  badge: "DON'T",
+                  caption: "Crossed Arms",
+                  isDo: false,
+                },
+                {
+                  src: "/guide-dont-side.jpg",
+                  badge: "DON'T",
+                  caption: "Side / Covered",
+                  isDo: false,
+                },
+              ].map((g) => (
+                <div
+                  key={g.caption}
+                  className={`overflow-hidden rounded-2xl border backdrop-blur-md transition-transform ${
+                    g.isDo
+                      ? "border-emerald-500/45 bg-emerald-500/10"
+                      : "border-red-500/45 bg-red-500/10"
+                  }`}
+                >
+                  <div className="relative aspect-[3/4] w-full overflow-hidden">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={g.src}
+                      alt={`${g.badge}: ${g.caption}`}
+                      className="h-full w-full object-cover object-top"
+                    />
+                    <span
+                      className={`absolute left-1.5 top-1.5 rounded-full px-2 py-0.5 text-[9px] font-bold tracking-wider text-white backdrop-blur-md ${
+                        g.isDo ? "bg-emerald-600/85" : "bg-red-600/85"
+                      }`}
+                    >
+                      {g.badge}
+                    </span>
+                  </div>
+                  <p
+                    className={`py-1.5 text-center text-[10px] font-semibold ${
+                      g.isDo ? "text-emerald-700" : "text-red-700"
+                    }`}
+                  >
+                    {g.caption}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <label className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border)] bg-white/70 px-4 py-7 text-center transition-colors hover:border-[#D4AF37]">
               <Upload className="h-5 w-5 text-[#D4AF37]" />
               <span className="mt-2 text-xs font-medium text-[var(--fg)]">
                 {beforePreview ? "Change Photo" : "Choose a Full / Half-Body Photo"}
