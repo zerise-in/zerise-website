@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { Storefront } from "@/components/Storefront";
+import { StyleIntro } from "@/components/StyleIntro";
 import { createClient } from "@/lib/supabase/server";
 import { Product } from "@/types/product";
 
@@ -26,12 +27,24 @@ async function StorefrontLoader() {
     products = [];
   }
 
-  return <Storefront products={products} />;
+  return (
+    <>
+      <StyleIntro />
+      <Storefront products={products} />
+    </>
+  );
 }
 
 export default function HomePage() {
   return (
-    <Suspense fallback={<Storefront products={[]} />}>
+    <Suspense
+      fallback={
+        <>
+          <StyleIntro />
+          <Storefront products={[]} />
+        </>
+      }
+    >
       <StorefrontLoader />
     </Suspense>
   );

@@ -157,6 +157,7 @@ export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
             <img
               src={product.image_urls[0]}
               alt={product.title}
+              referrerPolicy="no-referrer"
               className="h-28 w-20 shrink-0 object-cover"
             />
             <div className="flex flex-col justify-between">

@@ -143,6 +143,7 @@ export function ProductDetailView({
                     <img
                       src={src}
                       alt={`${product.title} view ${idx + 1}`}
+                      referrerPolicy="no-referrer"
                       className="h-full w-full object-cover"
                     />
                   </div>
@@ -204,6 +205,7 @@ export function ProductDetailView({
                   <img
                     src={src}
                     alt={`Thumbnail ${idx + 1}`}
+                    referrerPolicy="no-referrer"
                     className="h-full w-full object-cover"
                   />
                 </button>
@@ -312,7 +314,7 @@ export function ProductDetailView({
             </div>
           )}
 
-          {/* Primary Action Stack (Desktop & Tablet, also visible on mobile) */}
+          {/* Primary Action Stack (Gold CTA inspired by Screenshot 3) */}
           <div className="space-y-2.5">
             {product.product_type === "affiliate" ? (
               <a
@@ -324,7 +326,7 @@ export function ProductDetailView({
               >
                 <TactileButton
                   type="button"
-                  className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-[var(--fg)] px-6 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--bg)]"
+                  className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-[#D4AF37] px-6 text-xs font-bold uppercase tracking-[0.2em] text-[#0A0A0A] shadow-sm"
                 >
                   <span>Buy It</span>
                   <ArrowUpRight className="h-4 w-4" />
@@ -340,7 +342,7 @@ export function ProductDetailView({
               >
                 <TactileButton
                   type="button"
-                  className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-[var(--fg)] px-6 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--bg)]"
+                  className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-[#D4AF37] px-6 text-xs font-bold uppercase tracking-[0.2em] text-[#0A0A0A] shadow-sm"
                 >
                   <MessageCircle className="h-4 w-4" />
                   <span>Order on WhatsApp</span>
@@ -364,18 +366,42 @@ export function ProductDetailView({
             )}
           </div>
 
-          {/* Amazon-Style Structured Info Accordions (Liquid Glass) */}
-          <div className="space-y-3 pt-2">
+          {/* Screenshot 3 Inspired: 2-Column Liquid Glass Parameters & Details */}
+          {specRows.length > 0 && (
+            <div className="liquid-glass-card rounded-3xl p-4 sm:p-5">
+              <h2 className="mb-3 text-sm font-semibold tracking-tight text-[var(--fg)]">
+                Specifications
+              </h2>
+              <div className="grid grid-cols-2 gap-2.5">
+                {specRows.map((row) => (
+                  <div
+                    key={row.label}
+                    className="flex items-center justify-between gap-2 rounded-2xl bg-white/80 px-3 py-2.5 text-xs shadow-xs ring-1 ring-black/5"
+                  >
+                    <span className="truncate text-[11px] text-[var(--muted)]">
+                      {row.label}
+                    </span>
+                    <span className="truncate font-semibold text-[var(--fg)]">
+                      {row.value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Structured Info Accordions (Liquid Glass) */}
+          <div className="space-y-2.5">
             {/* Description & Highlights */}
-            <div className="liquid-glass overflow-hidden rounded-2xl">
+            <div className="liquid-glass-card overflow-hidden rounded-2xl">
               <button
                 type="button"
                 onClick={() =>
                   setOpenAccordion(openAccordion === "details" ? null : "details")
                 }
-                className="flex min-h-[52px] w-full items-center justify-between px-4 text-left text-xs font-semibold uppercase tracking-[0.18em] text-[var(--fg)]"
+                className="flex min-h-[50px] w-full items-center justify-between px-4 text-left text-xs font-semibold text-[var(--fg)]"
               >
-                <span>Product Description &amp; Highlights</span>
+                <span>Materials, care &amp; highlights</span>
                 <ChevronDown
                   className={`h-4 w-4 transition-transform ${
                     openAccordion === "details" ? "rotate-180" : ""
@@ -402,45 +428,8 @@ export function ProductDetailView({
               )}
             </div>
 
-            {/* Specifications Table */}
-            {specRows.length > 0 && (
-              <div className="liquid-glass overflow-hidden rounded-2xl">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setOpenAccordion(openAccordion === "specs" ? null : "specs")
-                  }
-                  className="flex min-h-[52px] w-full items-center justify-between px-4 text-left text-xs font-semibold uppercase tracking-[0.18em] text-[var(--fg)]"
-                >
-                  <span>Specifications</span>
-                  <ChevronDown
-                    className={`h-4 w-4 transition-transform ${
-                      openAccordion === "specs" ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
-                {openAccordion === "specs" && (
-                  <div className="border-t border-[var(--border)] px-4 py-3">
-                    <dl className="divide-y divide-[var(--border)] text-xs">
-                      {specRows.map((row) => (
-                        <div
-                          key={row.label}
-                          className="flex items-center justify-between py-2.5"
-                        >
-                          <dt className="text-[var(--muted)]">{row.label}</dt>
-                          <dd className="font-medium text-[var(--fg)]">
-                            {row.value}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </div>
-                )}
-              </div>
-            )}
-
             {/* Shipping / Return / Order Note */}
-            <div className="liquid-glass overflow-hidden rounded-2xl">
+            <div className="liquid-glass-card overflow-hidden rounded-2xl">
               <button
                 type="button"
                 onClick={() =>
@@ -448,9 +437,9 @@ export function ProductDetailView({
                     openAccordion === "shipping" ? null : "shipping"
                   )
                 }
-                className="flex min-h-[52px] w-full items-center justify-between px-4 text-left text-xs font-semibold uppercase tracking-[0.18em] text-[var(--fg)]"
+                className="flex min-h-[50px] w-full items-center justify-between px-4 text-left text-xs font-semibold text-[var(--fg)]"
               >
-                <span>Shipping &amp; Order Note</span>
+                <span>Deliveries &amp; returns</span>
                 <ChevronDown
                   className={`h-4 w-4 transition-transform ${
                     openAccordion === "shipping" ? "rotate-180" : ""

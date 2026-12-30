@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Check,
@@ -42,6 +43,7 @@ interface DeletionLog {
 }
 
 export default function AccountPage() {
+  const router = useRouter();
   const supabase = createClient();
   const [loading, setLoading] = useState(true);
   const [emailInput, setEmailInput] = useState("");
@@ -58,58 +60,68 @@ export default function AccountPage() {
   const [refInput, setRefInput] = useState("");
   const [refClaiming, setRefClaiming] = useState(false);
   const [refError, setRefError] = useState<string | null>(null);
+  const [redirectAfterRef, setRedirectAfterRef] = useState(false);
 
   useEffect(() => {
     setMuted(isSoundMuted());
   }, []);
 
-  const loadAccount = useCallback(async () => {
-    setLoading(true);
-    try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+  const loadAccount = useCallback(
+    async (justSignedIn = false) => {
+      setLoading(true);
+      try {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
 
-      if (!user) {
-        setProfile(null);
-        setReceipts([]);
-        return;
-      }
-
-      const { data: prof } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      if (prof) {
-        const p = prof as Profile;
-        setProfile(p);
-
-        // Show "Have a Referral Code?" modal for new users who haven't claimed yet
-        const skipped = sessionStorage.getItem("zerise_ref_skipped") === "1";
-        if (!p.referral_claimed && !skipped) {
-          const savedRef = localStorage.getItem("zerise_ref") || "";
-          setRefInput(savedRef);
-          setRefModalOpen(true);
+        if (!user) {
+          setProfile(null);
+          setReceipts([]);
+          return;
         }
+
+        const { data: prof } = await supabase
+          .from("profiles")
+          .select("*")
+          .eq("id", user.id)
+          .maybeSingle();
+
+        if (prof) {
+          const p = prof as Profile;
+          setProfile(p);
+
+          const skipped = sessionStorage.getItem("zerise_ref_skipped") === "1";
+          if (!p.referral_claimed && !skipped) {
+            const savedRef = localStorage.getItem("zerise_ref") || "";
+            setRefInput(savedRef);
+            setRedirectAfterRef(justSignedIn);
+            setRefModalOpen(true);
+          } else if (justSignedIn) {
+            router.push("/");
+            return;
+          }
+        } else if (justSignedIn) {
+          router.push("/");
+          return;
+        }
+
+        const { data: logs } = await supabase
+          .from("tryon_deletion_logs")
+          .select("receipt_id, deleted_at, status")
+          .eq("user_id", user.id)
+          .order("deleted_at", { ascending: false })
+          .limit(15);
+
+        if (logs) setReceipts(logs as DeletionLog[]);
+      } finally {
+        setLoading(false);
       }
-
-      const { data: logs } = await supabase
-        .from("tryon_deletion_logs")
-        .select("receipt_id, deleted_at, status")
-        .eq("user_id", user.id)
-        .order("deleted_at", { ascending: false })
-        .limit(15);
-
-      if (logs) setReceipts(logs as DeletionLog[]);
-    } finally {
-      setLoading(false);
-    }
-  }, [supabase]);
+    },
+    [supabase, router]
+  );
 
   useEffect(() => {
-    loadAccount();
+    loadAccount(false);
   }, [loadAccount]);
 
   const handleSendOtp = async (e: React.FormEvent) => {
@@ -118,7 +130,7 @@ export default function AccountPage() {
     const { error } = await supabase.auth.signInWithOtp({
       email: emailInput.trim(),
       options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=/account`,
+        emailRedirectTo: `${window.location.origin}/auth/callback?next=/`,
       },
     });
     if (error) {
@@ -142,7 +154,7 @@ export default function AccountPage() {
     if (error) {
       setAuthMessage(error.message);
     } else {
-      await loadAccount();
+      await loadAccount(true);
     }
   };
 
@@ -164,7 +176,11 @@ export default function AccountPage() {
       } else {
         localStorage.removeItem("zerise_ref");
         setRefModalOpen(false);
-        await loadAccount();
+        if (redirectAfterRef) {
+          router.push("/");
+        } else {
+          await loadAccount(false);
+        }
       }
     } catch {
       setRefError("Could not claim referral code. Try again.");
@@ -176,6 +192,9 @@ export default function AccountPage() {
   const handleSkipReferral = () => {
     sessionStorage.setItem("zerise_ref_skipped", "1");
     setRefModalOpen(false);
+    if (redirectAfterRef) {
+      router.push("/");
+    }
   };
 
   const handleSignOut = async () => {
@@ -202,7 +221,7 @@ export default function AccountPage() {
     return (
       <main className="mx-auto flex w-full max-w-3xl flex-1 items-center justify-center px-4 py-20">
         <p className="text-xs uppercase tracking-[0.25em] text-[var(--muted)]">
-          Loading Account...
+          Loading...
         </p>
       </main>
     );
@@ -211,20 +230,17 @@ export default function AccountPage() {
   if (!profile) {
     return (
       <main className="mx-auto w-full max-w-md px-4 py-14 sm:px-6">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#D4AF37]">
-          Customer Hub
-        </p>
-        <h1 className="mt-2 text-3xl font-light tracking-tight text-[var(--fg)]">
+        <h1 className="text-3xl font-light tracking-tight text-[var(--fg)]">
           Sign in to Zérise
         </h1>
         <p className="mt-2 text-xs leading-relaxed text-[var(--muted)]">
           Unlock 10 daily Virtual Try-On credits, claim +5 bonus credits with a friend&rsquo;s referral code, and view your verified privacy receipts.
         </p>
 
-        <div className="liquid-glass mt-7 rounded-3xl p-6">
+        <div className="liquid-glass-card mt-7 rounded-3xl p-6">
           <GoogleSignInButton
-            fallbackRedirectPath="/account"
-            onSuccess={loadAccount}
+            fallbackRedirectPath="/"
+            onSuccess={() => loadAccount(true)}
             onError={(msg) => setAuthMessage(msg)}
           />
 
@@ -238,7 +254,7 @@ export default function AccountPage() {
 
           {!otpSent ? (
             <form onSubmit={handleSendOtp} className="space-y-3">
-              <div className="flex min-h-[46px] items-center rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3.5">
+              <div className="flex min-h-[46px] items-center rounded-2xl border border-[var(--border)] bg-white/80 px-3.5">
                 <Mail className="h-4 w-4 text-[var(--muted)]" />
                 <input
                   type="email"
@@ -251,7 +267,7 @@ export default function AccountPage() {
               </div>
               <TactileButton
                 type="submit"
-                className="min-h-[46px] w-full rounded-full border border-[var(--border)] bg-[var(--bg)]/70 px-4 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--fg)] hover:border-[#D4AF37]"
+                className="min-h-[46px] w-full rounded-full border border-[var(--border)] bg-white/90 px-4 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--fg)] hover:border-[#D4AF37]"
               >
                 Send Login Code
               </TactileButton>
@@ -264,11 +280,11 @@ export default function AccountPage() {
                 value={otpCode}
                 onChange={(e) => setOtpCode(e.target.value)}
                 placeholder="Enter 6-digit code"
-                className="min-h-[46px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 py-2.5 text-center font-mono text-sm tracking-[0.25em] text-[var(--fg)] focus:outline-none"
+                className="min-h-[46px] w-full rounded-2xl border border-[var(--border)] bg-white/80 px-3 py-2.5 text-center font-mono text-sm tracking-[0.25em] text-[var(--fg)] focus:outline-none"
               />
               <TactileButton
                 type="submit"
-                className="min-h-[46px] w-full rounded-full bg-[var(--fg)] px-4 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--bg)]"
+                className="min-h-[46px] w-full rounded-full bg-[#D4AF37] px-4 text-xs font-bold uppercase tracking-[0.18em] text-[#0A0A0A]"
               >
                 Verify &amp; Sign In
               </TactileButton>
@@ -294,14 +310,9 @@ export default function AccountPage() {
   return (
     <main className="mx-auto w-full max-w-4xl px-3 py-10 sm:px-6 sm:py-14">
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#D4AF37]">
-            Customer Hub
-          </p>
-          <h1 className="mt-1 text-xl font-light tracking-tight text-[var(--fg)] sm:text-2xl">
-            {profile.email}
-          </h1>
-        </div>
+        <h1 className="text-xl font-light tracking-tight text-[var(--fg)] sm:text-2xl">
+          {profile.email}
+        </h1>
 
         <div className="flex flex-wrap items-center gap-2">
           {profile.role === "admin" && (
@@ -340,11 +351,11 @@ export default function AccountPage() {
 
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         {/* Daily Try-On Credits Panel */}
-        <section className="liquid-glass rounded-3xl p-6">
+        <section className="liquid-glass-card rounded-3xl p-6">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#D4AF37]">
+            <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--fg)]">
               Wear It Out Credits
-            </span>
+            </h2>
             <Sparkles className="h-4 w-4 text-[#D4AF37]" />
           </div>
           <p className="mt-4 text-3xl font-light text-[var(--fg)]">
@@ -363,7 +374,10 @@ export default function AccountPage() {
           {!profile.referral_claimed && (
             <TactileButton
               type="button"
-              onClick={() => setRefModalOpen(true)}
+              onClick={() => {
+                setRedirectAfterRef(false);
+                setRefModalOpen(true);
+              }}
               className="mt-4 flex min-h-[44px] items-center gap-1.5 text-xs font-semibold text-[#D4AF37] underline underline-offset-4"
             >
               <Gift className="h-3.5 w-3.5" />
@@ -373,11 +387,11 @@ export default function AccountPage() {
         </section>
 
         {/* Referral & VIP Unlock Hub */}
-        <section className="liquid-glass rounded-3xl p-6">
-          <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#D4AF37]">
+        <section className="liquid-glass-card rounded-3xl p-6">
+          <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--fg)]">
             Your Referral Link
-          </span>
-          <div className="mt-3 flex min-h-[46px] items-center justify-between rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3.5 py-2">
+          </h2>
+          <div className="mt-3 flex min-h-[46px] items-center justify-between rounded-2xl border border-[var(--border)] bg-white/80 px-3.5 py-2">
             <code className="truncate font-mono text-xs text-[var(--fg)]">
               zerise.in/?ref={profile.referral_code}
             </code>
@@ -426,7 +440,7 @@ export default function AccountPage() {
       </div>
 
       {/* Past Privacy Receipts Log */}
-      <section className="liquid-glass mt-6 rounded-3xl p-6">
+      <section className="liquid-glass-card mt-6 rounded-3xl p-6">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-[#D4AF37]" />
@@ -475,7 +489,7 @@ export default function AccountPage() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center sm:p-4"
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center sm:p-4"
           >
             <motion.div
               initial={{ y: 30, scale: 0.97, opacity: 0 }}
@@ -484,13 +498,10 @@ export default function AccountPage() {
               transition={{ type: "spring", stiffness: 380, damping: 28 }}
               className="liquid-glass pb-safe w-full max-w-md rounded-3xl p-6"
             >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-2 text-[#D4AF37]">
-                  <Gift className="h-5 w-5" />
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.24em]">
-                    Welcome Bonus
-                  </span>
-                </div>
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-xl font-light tracking-tight text-[var(--fg)]">
+                  Have a Referral Code?
+                </h2>
                 <button
                   type="button"
                   onClick={handleSkipReferral}
@@ -501,9 +512,6 @@ export default function AccountPage() {
                 </button>
               </div>
 
-              <h2 className="mt-2 text-xl font-light tracking-tight text-[var(--fg)]">
-                Have a Referral Code?
-              </h2>
               <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">
                 Enter a friend&rsquo;s Zérise code to claim{" "}
                 <strong className="text-[#D4AF37]">
@@ -518,7 +526,7 @@ export default function AccountPage() {
                   value={refInput}
                   onChange={(e) => setRefInput(e.target.value.toUpperCase())}
                   placeholder="e.g. ZR-9K42"
-                  className="min-h-[48px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/70 px-4 text-center font-mono text-sm uppercase tracking-[0.2em] text-[var(--fg)] focus:border-[#D4AF37] focus:outline-none"
+                  className="min-h-[48px] w-full rounded-2xl border border-[var(--border)] bg-white/80 px-4 text-center font-mono text-sm uppercase tracking-[0.2em] text-[var(--fg)] focus:border-[#D4AF37] focus:outline-none"
                 />
 
                 {refError && (
@@ -528,7 +536,7 @@ export default function AccountPage() {
                 <TactileButton
                   type="submit"
                   disabled={refClaiming || !refInput.trim()}
-                  className="min-h-[48px] w-full rounded-full bg-[var(--fg)] text-xs font-semibold uppercase tracking-[0.2em] text-[var(--bg)]"
+                  className="min-h-[48px] w-full rounded-full bg-[#D4AF37] text-xs font-bold uppercase tracking-[0.2em] text-[#0A0A0A]"
                 >
                   {refClaiming ? "Claiming..." : "Claim +5 Credits"}
                 </TactileButton>

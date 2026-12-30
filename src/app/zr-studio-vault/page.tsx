@@ -547,15 +547,12 @@ export default function AdminVaultPage() {
   if (!userEmail) {
     return (
       <main className="mx-auto w-full max-w-md px-4 py-14 sm:px-6">
-        <div className="flex items-center gap-2 text-[#D4AF37]">
-          <Lock className="h-4 w-4" />
-          <span className="text-[11px] font-semibold uppercase tracking-[0.28em]">
-            Restricted Dual-Admin Access
-          </span>
+        <div className="flex items-center gap-2">
+          <Lock className="h-5 w-5 text-[#D4AF37]" />
+          <h1 className="text-3xl font-light tracking-tight text-[var(--fg)]">
+            Zérise Studio Vault
+          </h1>
         </div>
-        <h1 className="mt-2 text-3xl font-light tracking-tight text-[var(--fg)]">
-          Zérise Studio Vault
-        </h1>
         <p className="mt-2 text-xs text-[var(--muted)]">
           Locked exclusively to authorized Zérise founder accounts.
         </p>
@@ -637,14 +634,9 @@ export default function AdminVaultPage() {
     <main className="mx-auto w-full max-w-[1280px] px-3 pb-28 pt-6 sm:px-6 sm:pb-16">
       {/* Header */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-[#D4AF37]">
-            Liquid Glass Bento Vault
-          </p>
-          <h1 className="mt-1 text-2xl font-light tracking-tight text-[var(--fg)]">
-            Zérise Studio Vault
-          </h1>
-        </div>
+        <h1 className="text-2xl font-light tracking-tight text-[var(--fg)]">
+          Zérise Studio Vault
+        </h1>
         <div className="flex items-center gap-3">
           <span className="hidden text-xs text-[var(--muted)] sm:inline">
             {userEmail}
@@ -1253,6 +1245,7 @@ export default function AdminVaultPage() {
                         <img
                           src={url}
                           alt={`Preview ${idx + 1}`}
+                          referrerPolicy="no-referrer"
                           className="aspect-[4/5] w-full rounded-xl object-cover"
                         />
                         <div className="mt-1.5 flex items-center justify-between">

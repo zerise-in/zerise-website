@@ -142,6 +142,7 @@ export function Storefront({ products }: StorefrontProps) {
                       <img
                         src={featuredProduct.image_urls[0]}
                         alt={featuredProduct.title}
+                        referrerPolicy="no-referrer"
                         className="h-full w-full object-cover"
                       />
                     )}
@@ -189,11 +190,8 @@ export function Storefront({ products }: StorefrontProps) {
                 </div>
               </Link>
             ) : (
-              <div className="liquid-glass rounded-3xl px-6 py-12 text-center sm:py-16">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#D4AF37]">
-                  ZÉRISE • EDITORIAL CURATION &amp; STUDIO
-                </p>
-                <h1 className="mx-auto mt-3 max-w-xl text-2xl font-light tracking-tight text-[var(--fg)] sm:text-4xl">
+              <div className="liquid-glass-card rounded-3xl px-6 py-12 text-center sm:py-16">
+                <h1 className="mx-auto max-w-xl text-2xl font-light tracking-tight text-[var(--fg)] sm:text-4xl">
                   Minimalist silhouettes. Curated for how you wear it.
                 </h1>
                 <p className="mx-auto mt-3 max-w-md text-xs leading-relaxed text-[var(--muted)] sm:text-sm">
@@ -206,7 +204,7 @@ export function Storefront({ products }: StorefrontProps) {
           {/* Shop by Category (2-Column Mobile Grid) */}
           <section className="mb-10">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-base font-medium tracking-tight text-[var(--fg)] sm:text-lg">
+              <h2 className="text-lg font-medium tracking-tight text-[var(--fg)]">
                 Shop by Category
               </h2>
               <Link
@@ -225,7 +223,7 @@ export function Storefront({ products }: StorefrontProps) {
                   <Link
                     key={cat}
                     href={`/category/${categoryToSlug(cat)}`}
-                    className="liquid-glass flex min-h-[76px] flex-col justify-between rounded-2xl p-3.5 transition-transform active:scale-[0.97] hover:border-[#D4AF37]"
+                    className="liquid-glass-card flex min-h-[76px] flex-col justify-between rounded-2xl p-3.5 transition-transform active:scale-[0.97] hover:border-[#D4AF37]"
                   >
                     <span className="text-xs font-semibold tracking-wide text-[var(--fg)]">
                       {cat}
@@ -239,17 +237,12 @@ export function Storefront({ products }: StorefrontProps) {
             </div>
           </section>
 
-          {/* Section 01: Curated Picks (Myntra & Meesho Affiliate) */}
+          {/* Curated Picks (Myntra & Meesho Affiliate) */}
           <section id="curated-picks" className="mb-10 scroll-mt-24">
             <div className="mb-4 flex items-center justify-between">
-              <div>
-                <span className="text-[10px] font-semibold uppercase tracking-[0.26em] text-[#D4AF37]">
-                  Section 01 • Myntra &amp; Meesho
-                </span>
-                <h2 className="text-lg font-medium tracking-tight text-[var(--fg)] sm:text-xl">
-                  Curated Picks
-                </h2>
-              </div>
+              <h2 className="text-lg font-medium tracking-tight text-[var(--fg)] sm:text-xl">
+                Curated Picks
+              </h2>
               <Link
                 href="/category/curated-picks"
                 className="flex min-h-[44px] items-center gap-1 text-xs font-medium uppercase tracking-[0.16em] text-[#D4AF37]"
@@ -260,7 +253,7 @@ export function Storefront({ products }: StorefrontProps) {
             </div>
 
             {curatedPicks.length === 0 ? (
-              <div className="liquid-glass rounded-2xl p-8 text-center text-xs text-[var(--muted)]">
+              <div className="liquid-glass-card rounded-2xl p-8 text-center text-xs text-[var(--muted)]">
                 New real Zérise drops arriving soon.
               </div>
             ) : (
@@ -276,17 +269,12 @@ export function Storefront({ products }: StorefrontProps) {
             )}
           </section>
 
-          {/* Section 02: Zérise Products (Direct Reselling) */}
+          {/* Zérise Products (Direct Reselling) */}
           <section id="zerise-products" className="scroll-mt-24">
             <div className="mb-4 flex items-center justify-between">
-              <div>
-                <span className="text-[10px] font-semibold uppercase tracking-[0.26em] text-[#D4AF37]">
-                  Section 02 • Direct Studio
-                </span>
-                <h2 className="text-lg font-medium tracking-tight text-[var(--fg)] sm:text-xl">
-                  Zérise Products
-                </h2>
-              </div>
+              <h2 className="text-lg font-medium tracking-tight text-[var(--fg)] sm:text-xl">
+                Zérise Products
+              </h2>
               <Link
                 href="/category/zerise-products"
                 className="flex min-h-[44px] items-center gap-1 text-xs font-medium uppercase tracking-[0.16em] text-[#D4AF37]"

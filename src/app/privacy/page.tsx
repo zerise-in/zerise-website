@@ -49,10 +49,7 @@ export default function PrivacyPage() {
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-14 sm:px-6 sm:py-20">
       <div className="mb-10">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#D4AF37]">
-          Zero-Retention Architecture
-        </p>
-        <h1 className="mt-3 text-3xl font-light tracking-tight text-[var(--fg)] sm:text-4xl">
+        <h1 className="text-3xl font-light tracking-tight text-[var(--fg)] sm:text-4xl">
           Privacy Guarantee
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">
