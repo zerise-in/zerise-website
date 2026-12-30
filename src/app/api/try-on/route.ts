@@ -43,30 +43,11 @@ async function runGradioTryOn(
   const hfToken = process.env.HUGGINGFACE_API_TOKEN as `hf_${string}` | undefined;
   const options = hfToken ? { token: hfToken } : undefined;
 
-  // Multi-space fallback: IDM-VTON -> Kolors Virtual Try-On
+  // Multi-space fallback: Kwai-Kolors (sharper face & fabric) -> IDM-VTON
   const spaces: Array<{
     id: string;
     run: () => Promise<string | null>;
   }> = [
-    {
-      id: "yisol/IDM-VTON",
-      run: async () => {
-        const client = await Client.connect("yisol/IDM-VTON", options);
-        const result = await client.predict("/tryon", [
-          { background: personBlob, layers: [], composite: null },
-          garmentBlob,
-          garmentDescription || "fashion garment",
-          true,
-          false,
-          40,
-          42,
-        ]);
-        const data = result.data as Array<{ url?: string } | string>;
-        const first = data?.[0];
-        if (typeof first === "string") return first;
-        return first?.url ?? null;
-      },
-    },
     {
       id: "Kwai-Kolors/Kolors-Virtual-Try-On",
       run: async () => {
@@ -79,6 +60,25 @@ async function runGradioTryOn(
           garmentBlob,
           0,
           true,
+        ]);
+        const data = result.data as Array<{ url?: string } | string>;
+        const first = data?.[0];
+        if (typeof first === "string") return first;
+        return first?.url ?? null;
+      },
+    },
+    {
+      id: "yisol/IDM-VTON",
+      run: async () => {
+        const client = await Client.connect("yisol/IDM-VTON", options);
+        const result = await client.predict("/tryon", [
+          { background: personBlob, layers: [], composite: null },
+          garmentBlob,
+          garmentDescription || "fashion garment",
+          true,
+          false,
+          40,
+          42,
         ]);
         const data = result.data as Array<{ url?: string } | string>;
         const first = data?.[0];
