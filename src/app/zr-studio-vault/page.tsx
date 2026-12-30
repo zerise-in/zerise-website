@@ -137,6 +137,8 @@ export default function AdminVaultPage() {
   // Settings Save State
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsMsg, setSettingsMsg] = useState<string | null>(null);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [videoMsg, setVideoMsg] = useState<string | null>(null);
 
   const isAdmin =
     userEmail !== null && ADMIN_EMAILS.includes(userEmail.toLowerCase());
@@ -527,6 +529,52 @@ export default function AdminVaultPage() {
     await loadAllData();
   };
 
+  const handleUploadHeroVideo = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingVideo(true);
+    setVideoMsg("Uploading video directly to Supabase Storage...");
+    try {
+      const ext = file.name.split(".").pop()?.toLowerCase() || "mp4";
+      const filePath = `hero-intro-${Date.now()}.${ext}`;
+      const { error: uploadErr } = await supabase.storage
+        .from("product-images")
+        .upload(filePath, file, {
+          contentType: file.type || "video/mp4",
+          cacheControl: "31536000",
+          upsert: true,
+        });
+
+      if (uploadErr) {
+        setVideoMsg(uploadErr.message);
+        return;
+      }
+
+      const {
+        data: { publicUrl },
+      } = supabase.storage.from("product-images").getPublicUrl(filePath);
+
+      const { error: dbErr } = await supabase
+        .from("site_settings")
+        .update({ hero_video_url: publicUrl })
+        .eq("id", 1);
+
+      if (dbErr) {
+        setVideoMsg(dbErr.message);
+      } else {
+        setSettings((prev) => ({ ...prev, hero_video_url: publicUrl }));
+        setVideoMsg("Intro video uploaded & live on Style Never Stops!");
+      }
+    } catch {
+      setVideoMsg("Video upload failed. Please try again.");
+    } finally {
+      setUploadingVideo(false);
+      e.target.value = "";
+    }
+  };
+
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingSettings(true);
@@ -537,6 +585,7 @@ export default function AdminVaultPage() {
         whatsapp_number: settings.whatsapp_number.trim(),
         global_daily_tryon_cap: Number(settings.global_daily_tryon_cap) || 100,
         is_tryon_enabled: settings.is_tryon_enabled,
+        hero_video_url: settings.hero_video_url ?? null,
       })
       .eq("id", 1);
 
@@ -1709,6 +1758,53 @@ export default function AdminVaultPage() {
             >
               {settings.is_tryon_enabled ? "Live" : "Paused"}
             </TactileButton>
+          </div>
+
+          {/* Style Never Stops Intro Video (Direct Mobile Upload up to 50MB) */}
+          <div className="space-y-3 border-t border-[var(--border)] pt-4">
+            <label className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
+              &ldquo;Style Never Stops&rdquo; Intro Video (MP4 / MOV)
+            </label>
+
+            {settings.hero_video_url && (
+              <div className="flex items-center justify-between rounded-2xl border border-[var(--border)] bg-white/80 px-4 py-2.5 text-xs">
+                <span className="truncate font-mono text-[11px] text-[var(--fg)]">
+                  Video active
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSettings({ ...settings, hero_video_url: null })
+                  }
+                  className="ml-3 text-[11px] font-semibold text-[#D4AF37] underline"
+                >
+                  Remove Video
+                </button>
+              </div>
+            )}
+
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border)] bg-[var(--bg)]/60 px-4 py-5 text-center transition-colors hover:border-[#D4AF37]">
+              <Upload className="h-5 w-5 text-[#D4AF37]" />
+              <span className="mt-2 text-xs font-semibold text-[var(--fg)]">
+                {uploadingVideo
+                  ? "Uploading Video..."
+                  : "Tap to Upload Intro Video from Phone"}
+              </span>
+              <span className="mt-1 text-[11px] text-[var(--muted)]">
+                Uploads directly to Supabase Storage (MP4 / MOV, up to 50 MB)
+              </span>
+              <input
+                type="file"
+                accept="video/*"
+                disabled={uploadingVideo}
+                onChange={handleUploadHeroVideo}
+                className="hidden"
+              />
+            </label>
+
+            {videoMsg && (
+              <p className="text-xs font-medium text-[#D4AF37]">{videoMsg}</p>
+            )}
           </div>
 
           <div className="flex items-center gap-4">

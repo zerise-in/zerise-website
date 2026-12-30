@@ -78,4 +78,5 @@ export interface SiteSettings {
   global_daily_tryon_cap: number;
   global_tryons_today: number;
   is_tryon_enabled: boolean;
+  hero_video_url?: string | null;
 }

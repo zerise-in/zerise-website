@@ -4,7 +4,11 @@ import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { TactileButton } from "./TactileButton";
 
-export function StyleIntro() {
+interface StyleIntroProps {
+  heroVideoUrl?: string | null;
+}
+
+export function StyleIntro({ heroVideoUrl }: StyleIntroProps) {
   const [show, setShow] = useState(false);
 
   useEffect(() => {
@@ -29,13 +33,25 @@ export function StyleIntro() {
           transition={{ duration: 0.4, ease: "easeInOut" }}
           className="fixed inset-0 z-50 flex flex-col justify-end overflow-hidden bg-[#0A0A0A]"
         >
-          {/* Full-bleed editorial model photo */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/hero-model.jpg"
-            alt="Zérise Editorial Style"
-            className="absolute inset-0 h-full w-full object-cover object-top"
-          />
+          {/* Full-bleed editorial video (when uploaded) or model photo */}
+          {heroVideoUrl ? (
+            <video
+              src={heroVideoUrl}
+              poster="/hero-model.jpg"
+              autoPlay
+              loop
+              muted
+              playsInline
+              className="absolute inset-0 h-full w-full object-cover object-center"
+            />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src="/hero-model.jpg"
+              alt="Zérise Editorial Style"
+              className="absolute inset-0 h-full w-full object-cover object-top"
+            />
+          )}
 
           {/* Subtle bottom gradient scrim for crisp white typography */}
           <div
