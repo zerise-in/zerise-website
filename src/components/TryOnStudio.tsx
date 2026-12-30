@@ -171,6 +171,12 @@ export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
         </span>
       </div>
 
+      {/* Studio Beta Notice */}
+      <div className="liquid-glass-card mb-6 rounded-2xl border-[#D4AF37]/30 px-4 py-3 text-center text-xs text-[var(--muted)]">
+        <span className="font-semibold text-[#D4AF37]">Studio Preview:</span>{" "}
+        This page is currently under development and will get even sharper and more accurate in future updates.
+      </div>
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: Product Summary + Upload */}
         <div className="lg:col-span-5 space-y-5">
