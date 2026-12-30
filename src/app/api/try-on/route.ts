@@ -35,19 +35,126 @@ async function fetchResultAsDataUrl(urlOrPath: string): Promise<string> {
   return `data:${contentType};base64,${buf.toString("base64")}`;
 }
 
+async function blobToBase64(blob: Blob): Promise<{ data: string; mimeType: string }> {
+  const buf = Buffer.from(await blob.arrayBuffer());
+  return {
+    data: buf.toString("base64"),
+    mimeType: blob.type || "image/jpeg",
+  };
+}
+
+async function runGeminiNanoBananaTryOn(
+  personBlob: Blob,
+  garmentBlob: Blob,
+  garmentDescription: string
+): Promise<string | null> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return null;
+
+  const [personB64, garmentB64] = await Promise.all([
+    blobToBase64(personBlob),
+    blobToBase64(garmentBlob),
+  ]);
+
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${apiKey}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              {
+                text: `Perform a photorealistic virtual try-on. Dress the person from the first image in the exact garment (${garmentDescription}) shown in the second image. Replace the entire existing outfit completely (including below crossed arms or waist), keep the person's exact face, facial features, hair, skin tone, pose, hands, and background 100% unchanged.`,
+              },
+              {
+                inlineData: {
+                  mimeType: personB64.mimeType,
+                  data: personB64.data,
+                },
+              },
+              {
+                inlineData: {
+                  mimeType: garmentB64.mimeType,
+                  data: garmentB64.data,
+                },
+              },
+            ],
+          },
+        ],
+        generationConfig: {
+          responseModalities: ["IMAGE"],
+        },
+      }),
+    }
+  );
+
+  if (!res.ok) return null;
+  const json = await res.json();
+  const parts = json?.candidates?.[0]?.content?.parts || [];
+  for (const part of parts) {
+    if (part?.inlineData?.data) {
+      const mime = part.inlineData.mimeType || "image/png";
+      return `data:${mime};base64,${part.inlineData.data}`;
+    }
+  }
+  return null;
+}
+
 async function runGradioTryOn(
   personBlob: Blob,
   garmentBlob: Blob,
   garmentDescription: string
 ): Promise<string> {
+  // Optional Nano Banana (Gemini 2.5 Flash Image) if GEMINI_API_KEY is configured
+  try {
+    const geminiResult = await runGeminiNanoBananaTryOn(
+      personBlob,
+      garmentBlob,
+      garmentDescription
+    );
+    if (geminiResult) return geminiResult;
+  } catch {
+    // Fall back to free Hugging Face spaces
+  }
+
   const hfToken = process.env.HUGGINGFACE_API_TOKEN as `hf_${string}` | undefined;
   const options = hfToken ? { token: hfToken } : undefined;
 
-  // Multi-space fallback: Kwai-Kolors (sharper face & fabric) -> IDM-VTON
+  const lowerDesc = garmentDescription.toLowerCase();
+  const leffaGarmentType = /\b(cargo|trouser|pant|jean|denim)\b/.test(lowerDesc)
+    ? "lower_body"
+    : /\b(dress|co-ord|coord)\b/.test(lowerDesc)
+    ? "dresses"
+    : "upper_body";
+
+  // Multi-space fallback: Leffa -> Kwai-Kolors -> IDM-VTON
   const spaces: Array<{
     id: string;
     run: () => Promise<string | null>;
   }> = [
+    {
+      id: "franciszzj/Leffa",
+      run: async () => {
+        const client = await Client.connect("franciszzj/Leffa", options);
+        const result = await client.predict("/leffa_predict_vt", [
+          personBlob,
+          garmentBlob,
+          false,
+          35,
+          2.5,
+          42,
+          "viton_hd",
+          leffaGarmentType,
+          false,
+        ]);
+        const data = result.data as Array<{ url?: string } | string>;
+        const first = data?.[0];
+        if (typeof first === "string") return first;
+        return first?.url ?? null;
+      },
+    },
     {
       id: "Kwai-Kolors/Kolors-Virtual-Try-On",
       run: async () => {
