@@ -2,9 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isAdminEmail } from "@/lib/supabase/admin";
 
-export interface BulkFetchItem {
+export interface BulkFetchInputItem {
+  direct_url: string;
   wishlink_url: string;
-  resolved_url: string;
+}
+
+export interface BulkFetchItem {
+  direct_url: string;
+  wishlink_url: string;
+  affiliate_url: string;
   platform: "myntra" | "meesho" | "other";
   title: string;
   image_url: string;
@@ -88,11 +94,12 @@ function decodeHtmlEntities(str: string): string {
     .trim();
 }
 
-async function fetchOneWishlink(rawUrl: string): Promise<BulkFetchItem> {
+async function fetchOnePair(pair: BulkFetchInputItem): Promise<BulkFetchItem> {
   const base: BulkFetchItem = {
-    wishlink_url: rawUrl,
-    resolved_url: rawUrl,
-    platform: detectPlatform(rawUrl),
+    direct_url: pair.direct_url,
+    wishlink_url: pair.wishlink_url,
+    affiliate_url: pair.wishlink_url,
+    platform: detectPlatform(pair.direct_url),
     title: "",
     image_url: "",
     discounted_price: null,
@@ -101,22 +108,18 @@ async function fetchOneWishlink(rawUrl: string): Promise<BulkFetchItem> {
   };
 
   try {
-    const res = await fetch(rawUrl, {
+    const res = await fetch(pair.direct_url, {
       method: "GET",
       redirect: "follow",
       signal: AbortSignal.timeout(6000),
       headers: {
         "User-Agent":
-          "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
         Accept:
           "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "en-IN,en;q=0.9",
       },
     });
-
-    const finalUrl = res.url || rawUrl;
-    base.resolved_url = finalUrl;
-    base.platform = detectPlatform(finalUrl);
 
     if (!res.ok) {
       return base;
@@ -178,8 +181,8 @@ async function fetchOneWishlink(rawUrl: string): Promise<BulkFetchItem> {
     base.original_price = originalPrice;
 
     if (base.title && base.image_url) {
-      base.status = discountedPrice !== null ? "success" : "partial";
-    } else if (base.title || base.image_url) {
+      base.status = "success";
+    } else if (base.title || base.image_url || discountedPrice !== null) {
       base.status = "partial";
     } else {
       base.status = "blocked";
@@ -202,35 +205,46 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = (await req.json()) as { urls?: unknown };
-    const rawList = Array.isArray(body.urls) ? body.urls : [];
-    const urls = Array.from(
-      new Set(
-        rawList
-          .filter((u): u is string => typeof u === "string")
-          .map((u) => u.trim())
-          .filter((u) => /^https?:\/\//i.test(u))
+    const body = (await req.json()) as { items?: unknown };
+    const rawItems = Array.isArray(body.items) ? body.items : [];
+    const pairs: BulkFetchInputItem[] = rawItems
+      .filter(
+        (x): x is { direct_url: string; wishlink_url: string } =>
+          typeof x === "object" &&
+          x !== null &&
+          typeof (x as Record<string, unknown>).direct_url === "string" &&
+          typeof (x as Record<string, unknown>).wishlink_url === "string"
       )
-    ).slice(0, 20);
+      .map((x) => ({
+        direct_url: x.direct_url.trim(),
+        wishlink_url: x.wishlink_url.trim(),
+      }))
+      .filter(
+        (x) =>
+          /^https?:\/\//i.test(x.direct_url) &&
+          /^https?:\/\//i.test(x.wishlink_url)
+      )
+      .slice(0, 20);
 
-    if (urls.length === 0) {
+    if (pairs.length === 0) {
       return NextResponse.json(
-        { error: "Please provide at least one valid URL." },
+        { error: "Please provide valid paired direct_url and wishlink_url items." },
         { status: 400 }
       );
     }
 
     const settled = await Promise.allSettled(
-      urls.map((url) => fetchOneWishlink(url))
+      pairs.map((pair) => fetchOnePair(pair))
     );
 
     const items: BulkFetchItem[] = settled.map((res, idx) =>
       res.status === "fulfilled"
         ? res.value
         : {
-            wishlink_url: urls[idx],
-            resolved_url: urls[idx],
-            platform: detectPlatform(urls[idx]),
+            direct_url: pairs[idx].direct_url,
+            wishlink_url: pairs[idx].wishlink_url,
+            affiliate_url: pairs[idx].wishlink_url,
+            platform: detectPlatform(pairs[idx].direct_url),
             title: "",
             image_url: "",
             discounted_price: null,
@@ -242,7 +256,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, items });
   } catch {
     return NextResponse.json(
-      { error: "Failed to process bulk Wishlink fetch." },
+      { error: "Failed to process paired bulk fetch." },
       { status: 500 }
     );
   }

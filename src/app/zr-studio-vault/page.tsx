@@ -185,7 +185,8 @@ export default function AdminVaultPage() {
   const [show2027, setShow2027] = useState(false);
 
   // Bulk Wishlink Importer State
-  const [bulkUrlsText, setBulkUrlsText] = useState("");
+  const [bulkDirectUrlsText, setBulkDirectUrlsText] = useState("");
+  const [bulkWishlinkUrlsText, setBulkWishlinkUrlsText] = useState("");
   const [bulkDefaultCategory, setBulkDefaultCategory] = useState<string>("Shirts");
   const [bulkDefaultSaleTag, setBulkDefaultSaleTag] = useState("");
   const [bulkDefaultActive, setBulkDefaultActive] = useState(true);
@@ -852,16 +853,40 @@ export default function AdminVaultPage() {
     setSavingHanging(false);
   };
 
+  const parsedDirectUrls = useMemo(
+    () =>
+      bulkDirectUrlsText
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => /^https?:\/\//i.test(l)),
+    [bulkDirectUrlsText]
+  );
+
+  const parsedWishlinkUrls = useMemo(
+    () =>
+      bulkWishlinkUrlsText
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => /^https?:\/\//i.test(l)),
+    [bulkWishlinkUrlsText]
+  );
+
+  const bulkLinesMatch =
+    parsedDirectUrls.length > 0 &&
+    parsedDirectUrls.length === parsedWishlinkUrls.length;
+
   const handleBulkFetch = async () => {
-    const rawLines = bulkUrlsText
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter((l) => /^https?:\/\//i.test(l));
-    const uniqueUrls = Array.from(new Set(rawLines));
-    if (uniqueUrls.length === 0) {
-      setBulkMsg("Paste at least one valid Wishlink URL (starting with http/https).");
+    if (!bulkLinesMatch) {
+      setBulkMsg(
+        "Line counts don't match — make sure each Wishlink matches the same line number as its product link."
+      );
       return;
     }
+
+    const pairedItems = parsedDirectUrls.map((direct_url, idx) => ({
+      direct_url,
+      wishlink_url: parsedWishlinkUrls[idx],
+    }));
 
     setBulkFetching(true);
     setBulkMsg(null);
@@ -869,16 +894,16 @@ export default function AdminVaultPage() {
 
     try {
       const chunkSize = 5;
-      for (let i = 0; i < uniqueUrls.length; i += chunkSize) {
-        const chunk = uniqueUrls.slice(i, i + chunkSize);
+      for (let i = 0; i < pairedItems.length; i += chunkSize) {
+        const chunk = pairedItems.slice(i, i + chunkSize);
         setBulkProgress(
-          `Fetching ${i + 1}–${Math.min(i + chunkSize, uniqueUrls.length)} of ${uniqueUrls.length}...`
+          `Fetching ${i + 1}–${Math.min(i + chunkSize, pairedItems.length)} of ${pairedItems.length}...`
         );
 
         const res = await fetch("/api/admin/bulk-fetch-wishlink", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ urls: chunk }),
+          body: JSON.stringify({ items: chunk }),
         });
         const data = await res.json();
         if (!res.ok) {
@@ -887,6 +912,7 @@ export default function AdminVaultPage() {
 
         const fetched = (data.items || []) as Array<{
           wishlink_url: string;
+          affiliate_url: string;
           platform: "myntra" | "meesho" | "other";
           title: string;
           image_url: string;
@@ -898,7 +924,7 @@ export default function AdminVaultPage() {
         fetched.forEach((it, idx) => {
           collected.push({
             id: `${Date.now()}-${i + idx}`,
-            wishlink_url: it.wishlink_url,
+            wishlink_url: it.affiliate_url || it.wishlink_url,
             platform: it.platform === "meesho" ? "meesho" : "myntra",
             title: it.title || "",
             image_url: it.image_url || "",
@@ -982,7 +1008,8 @@ export default function AdminVaultPage() {
 
       const count = payloads.length;
       setBulkItems([]);
-      setBulkUrlsText("");
+      setBulkDirectUrlsText("");
+      setBulkWishlinkUrlsText("");
       await loadAllData();
       setBulkMsg(`Imported ${count} product${count === 1 ? "" : "s"} to Zérise!`);
     } catch (err) {
@@ -2389,26 +2416,61 @@ export default function AdminVaultPage() {
       {/* TAB 03: BULK WISHLINK IMPORTER */}
       {activeTab === "bulk_import" && (
         <div className="space-y-6">
-          {/* Step A: Paste Input Area */}
+          {/* Step A: Paired Paste Input Area */}
           <section className="liquid-glass rounded-3xl p-5 sm:p-7">
             <h2 className="text-base font-medium text-[var(--fg)]">
               Bulk Wishlink Importer
             </h2>
             <p className="mt-1 text-xs text-[var(--muted)]">
-              Paste multiple Wishlink URLs (one per line) to auto-fetch titles, images, and prices while preserving your exact Wishlink links.
+              Paste direct Myntra/Meesho URLs on the left to fetch details, and matching Wishlink URLs on the right in the exact same line order.
             </p>
 
-            <div className="mt-4">
-              <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
-                Paste Wishlink URLs (one per line)
-              </label>
-              <textarea
-                rows={6}
-                value={bulkUrlsText}
-                onChange={(e) => setBulkUrlsText(e.target.value)}
-                placeholder={"https://wishlink.com/...\nhttps://wishlink.com/..."}
-                className="w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 p-3.5 font-mono text-xs text-[var(--fg)] focus:border-[#D4AF37] focus:outline-none"
-              />
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
+                  Direct Product URLs (Myntra / Meesho — one per line)
+                </label>
+                <textarea
+                  rows={6}
+                  value={bulkDirectUrlsText}
+                  onChange={(e) => setBulkDirectUrlsText(e.target.value)}
+                  placeholder={"https://www.myntra.com/...\nhttps://www.meesho.com/..."}
+                  className="w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 p-3.5 font-mono text-xs text-[var(--fg)] focus:border-[#D4AF37] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
+                  Wishlink Affiliate URLs (matching line order — one per line)
+                </label>
+                <textarea
+                  rows={6}
+                  value={bulkWishlinkUrlsText}
+                  onChange={(e) => setBulkWishlinkUrlsText(e.target.value)}
+                  placeholder={"https://wishlink.com/...\nhttps://wishlink.com/..."}
+                  className="w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 p-3.5 font-mono text-xs text-[var(--fg)] focus:border-[#D4AF37] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Live Line-Count Matcher Indicator */}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border)] bg-white/60 px-4 py-2.5 text-xs">
+              <span className="font-mono text-[var(--fg)]">
+                Myntra/Meesho URLs:{" "}
+                <strong className="text-[#D4AF37]">
+                  {parsedDirectUrls.length}
+                </strong>{" "}
+                &nbsp;|&nbsp; Wishlink URLs:{" "}
+                <strong className="text-[#D4AF37]">
+                  {parsedWishlinkUrls.length}
+                </strong>
+              </span>
+              {(parsedDirectUrls.length > 0 || parsedWishlinkUrls.length > 0) &&
+                parsedDirectUrls.length !== parsedWishlinkUrls.length && (
+                  <span className="text-[11px] font-medium text-amber-700">
+                    Line counts don&rsquo;t match — make sure each Wishlink matches the same line number as its product link.
+                  </span>
+                )}
             </div>
 
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -2455,8 +2517,8 @@ export default function AdminVaultPage() {
               <TactileButton
                 type="button"
                 onClick={handleBulkFetch}
-                disabled={bulkFetching}
-                className="min-h-[46px] rounded-full bg-[var(--fg)] px-6 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--bg)]"
+                disabled={bulkFetching || !bulkLinesMatch}
+                className="min-h-[46px] rounded-full bg-[var(--fg)] px-6 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--bg)] disabled:opacity-50"
               >
                 {bulkFetching
                   ? bulkProgress || "Fetching..."
