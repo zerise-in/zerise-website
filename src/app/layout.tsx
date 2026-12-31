@@ -30,9 +30,72 @@ const priceFont = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "ZÉRISE — Editorial Fashion Curation & AI Virtual Try-On",
+  metadataBase: new URL("https://zerise.vercel.app"),
+  title: {
+    default: "Zérise — Editorial Fashion Curation & AI Virtual Try-On",
+    template: "%s | Zérise",
+  },
+  applicationName: "Zérise",
   description:
-    "Ultra-minimal, luxury editorial fashion curation, direct reselling, and zero-retention AI Virtual Try-On studio at zerise.in.",
+    "Ultra-minimal, luxury editorial fashion curation, direct reselling, and zero-retention AI Virtual Try-On studio at Zérise.",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/icon-512.png", type: "image/png", sizes: "512x512" },
+    ],
+    shortcut: ["/favicon.ico"],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  openGraph: {
+    type: "website",
+    url: "https://zerise.vercel.app",
+    siteName: "Zérise",
+    title: "Zérise — Editorial Fashion Curation & AI Virtual Try-On",
+    description:
+      "Curated fashion finds, exclusive Zérise drops, and zero-retention AI Virtual Try-On.",
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "Zérise",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Zérise — Editorial Fashion Curation & AI Virtual Try-On",
+    description:
+      "Curated fashion finds, exclusive Zérise drops, and zero-retention AI Virtual Try-On.",
+    images: ["/og-image.png"],
+  },
+};
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://zerise.vercel.app/#website",
+      url: "https://zerise.vercel.app/",
+      name: "Zérise",
+      alternateName: ["zérise", "Zerise"],
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://zerise.vercel.app/#organization",
+      name: "Zérise",
+      url: "https://zerise.vercel.app/",
+      logo: {
+        "@type": "ImageObject",
+        url: "https://zerise.vercel.app/icon-512.png",
+        width: 512,
+        height: 512,
+      },
+      sameAs: ["https://instagram.com/zerise.in"],
+    },
+  ],
 };
 
 export default function RootLayout({
@@ -47,6 +110,10 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
         <ThemeProvider>
           <GrainOverlay />
           <Preloader />
