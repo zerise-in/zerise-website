@@ -25,6 +25,7 @@ async function CategoryLoader({
         .from("products")
         .select("*")
         .eq("is_active", true)
+        .or("link_status.is.null,link_status.neq.broken")
         .order("created_at", { ascending: false });
 
       if (decodedSlug === "curated-picks") {

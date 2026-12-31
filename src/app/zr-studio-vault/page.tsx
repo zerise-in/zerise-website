@@ -10,14 +10,17 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  Flame,
   Link2,
   Lock,
   LogOut,
   Package,
   Pencil,
   Plus,
+  RefreshCw,
   Search,
   Settings,
+  ShieldCheck,
   Trash2,
   Upload,
   X,
@@ -26,6 +29,8 @@ import { createClient } from "@/lib/supabase/client";
 import {
   CATEGORIES,
   ColorVariant,
+  LinkStatus,
+  LiveSale,
   Product,
   ProductType,
   AffiliatePlatform,
@@ -56,7 +61,7 @@ interface ProfileRow {
   last_login_date: string;
 }
 
-type AdminTab = "analytics" | "products" | "settings";
+type AdminTab = "analytics" | "products" | "live_sales" | "settings";
 
 function getNextBrandCode(products: Product[]): string {
   let maxNum = 0;
@@ -119,6 +124,26 @@ export default function AdminVaultPage() {
   const [tryonEnabled, setTryonEnabled] = useState(true);
   const [isActive, setIsActive] = useState(true);
   const [imageUrls, setImageUrls] = useState<string[]>([]);
+  const [pairWithCodes, setPairWithCodes] = useState<string[]>([]);
+  const [pairSearch, setPairSearch] = useState("");
+
+  // Live Sales State
+  const [liveSales, setLiveSales] = useState<LiveSale[]>([]);
+  const [saleEditingId, setSaleEditingId] = useState<string | null>(null);
+  const [saleTitle, setSaleTitle] = useState("");
+  const [saleSubtitle, setSaleSubtitle] = useState("");
+  const [salePlatform, setSalePlatform] = useState<AffiliatePlatform>("myntra");
+  const [saleWishlinkUrl, setSaleWishlinkUrl] = useState("");
+  const [saleBadgeText, setSaleBadgeText] = useState("LIVE SALE");
+  const [saleBannerUrl, setSaleBannerUrl] = useState("");
+  const [saleSortOrder, setSaleSortOrder] = useState("0");
+  const [saleIsActive, setSaleIsActive] = useState(true);
+  const [savingSale, setSavingSale] = useState(false);
+  const [saleMsg, setSaleMsg] = useState<string | null>(null);
+
+  // Link Guard State
+  const [verifyingLinks, setVerifyingLinks] = useState(false);
+  const [verifyMsg, setVerifyMsg] = useState<string | null>(null);
   const [colorVariants, setColorVariants] = useState<ColorVariant[]>([]);
   const [variantName, setVariantName] = useState("");
   const [variantHex, setVariantHex] = useState("#0A0A0A");
@@ -146,19 +171,25 @@ export default function AdminVaultPage() {
     userEmail !== null && ADMIN_EMAILS.includes(userEmail.toLowerCase());
 
   const loadAllData = useCallback(async () => {
-    const [{ data: prods }, { data: profs }, { data: site }] = await Promise.all([
-      supabase
-        .from("products")
-        .select("*")
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("profiles")
-        .select(
-          "id, email, referral_code, referral_claimed, referral_count, verified_purchases, daily_tries_used, last_login_date"
-        )
-        .order("referral_count", { ascending: false }),
-      supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),
-    ]);
+    const [{ data: prods }, { data: profs }, { data: site }, { data: sales }] =
+      await Promise.all([
+        supabase
+          .from("products")
+          .select("*")
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("profiles")
+          .select(
+            "id, email, referral_code, referral_claimed, referral_count, verified_purchases, daily_tries_used, last_login_date"
+          )
+          .order("referral_count", { ascending: false }),
+        supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),
+        supabase
+          .from("live_sales")
+          .select("*")
+          .order("sort_order", { ascending: true })
+          .order("created_at", { ascending: false }),
+      ]);
 
     if (prods) {
       const list = prods as Product[];
@@ -169,6 +200,7 @@ export default function AdminVaultPage() {
     }
     if (profs) setProfiles(profs as ProfileRow[]);
     if (site) setSettings(site as SiteSettings);
+    if (sales) setLiveSales(sales as LiveSale[]);
   }, [supabase, editingId]);
 
   useEffect(() => {
@@ -394,6 +426,8 @@ export default function AdminVaultPage() {
     setTryonEnabled(true);
     setIsActive(true);
     setImageUrls([]);
+    setPairWithCodes([]);
+    setPairSearch("");
     setColorVariants([]);
     setVariantName("");
     setVariantImagesText("");
@@ -452,6 +486,7 @@ export default function AdminVaultPage() {
       is_new_drop: isNewDrop,
       tryon_enabled: tryonEnabled,
       is_active: isActive,
+      pair_with_codes: pairWithCodes,
     };
 
     try {
@@ -506,6 +541,7 @@ export default function AdminVaultPage() {
     setTryonEnabled(p.tryon_enabled ?? true);
     setIsActive(p.is_active ?? true);
     setImageUrls(p.image_urls ?? []);
+    setPairWithCodes(p.pair_with_codes ?? []);
     setProductMsg(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -520,6 +556,121 @@ export default function AdminVaultPage() {
 
   const handleDeleteProduct = async (p: Product) => {
     await supabase.from("products").delete().eq("id", p.id);
+    await loadAllData();
+  };
+
+  const resetSaleForm = () => {
+    setSaleEditingId(null);
+    setSaleTitle("");
+    setSaleSubtitle("");
+    setSalePlatform("myntra");
+    setSaleWishlinkUrl("");
+    setSaleBadgeText("LIVE SALE");
+    setSaleBannerUrl("");
+    setSaleSortOrder("0");
+    setSaleIsActive(true);
+  };
+
+  const handleSaveSale = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingSale(true);
+    setSaleMsg(null);
+    const payload = {
+      title: saleTitle.trim(),
+      subtitle: saleSubtitle.trim() || null,
+      platform: salePlatform,
+      wishlink_url: saleWishlinkUrl.trim(),
+      badge_text: saleBadgeText.trim() || "LIVE SALE",
+      banner_image_url: saleBannerUrl.trim() || null,
+      sort_order: parseInt(saleSortOrder, 10) || 0,
+      is_active: saleIsActive,
+    };
+
+    try {
+      if (saleEditingId) {
+        const { error } = await supabase
+          .from("live_sales")
+          .update(payload)
+          .eq("id", saleEditingId);
+        if (error) throw error;
+        setSaleMsg("Updated live sale banner.");
+      } else {
+        const { error } = await supabase.from("live_sales").insert(payload);
+        if (error) throw error;
+        setSaleMsg("Published live sale banner.");
+      }
+      await loadAllData();
+      resetSaleForm();
+    } catch (err) {
+      setSaleMsg(
+        err instanceof Error ? err.message : "Failed to save live sale."
+      );
+    } finally {
+      setSavingSale(false);
+    }
+  };
+
+  const handleEditSale = (s: LiveSale) => {
+    setSaleEditingId(s.id);
+    setSaleTitle(s.title);
+    setSaleSubtitle(s.subtitle ?? "");
+    setSalePlatform(s.platform);
+    setSaleWishlinkUrl(s.wishlink_url);
+    setSaleBadgeText(s.badge_text || "LIVE SALE");
+    setSaleBannerUrl(s.banner_image_url ?? "");
+    setSaleSortOrder(String(s.sort_order ?? 0));
+    setSaleIsActive(s.is_active ?? true);
+    setSaleMsg(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleToggleSaleActive = async (s: LiveSale) => {
+    await supabase
+      .from("live_sales")
+      .update({ is_active: !s.is_active })
+      .eq("id", s.id);
+    await loadAllData();
+  };
+
+  const handleDeleteSale = async (s: LiveSale) => {
+    await supabase.from("live_sales").delete().eq("id", s.id);
+    await loadAllData();
+  };
+
+  const handleVerifyAllLinks = async () => {
+    setVerifyingLinks(true);
+    setVerifyMsg(null);
+    try {
+      const res = await fetch("/api/admin/verify-links", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Link verification failed");
+      const s = data.summary;
+      setVerifyMsg(
+        `Checked ${s.total} links: ${s.healthy} healthy, ${s.check_needed} check needed, ${s.broken} broken.`
+      );
+      await loadAllData();
+    } catch (err) {
+      setVerifyMsg(
+        err instanceof Error ? err.message : "Link verification failed."
+      );
+    } finally {
+      setVerifyingLinks(false);
+    }
+  };
+
+  const handleOverrideProductLink = async (p: Product, status: LinkStatus) => {
+    await supabase
+      .from("products")
+      .update({ link_status: status, last_checked_at: new Date().toISOString() })
+      .eq("id", p.id);
+    await loadAllData();
+  };
+
+  const handleOverrideSaleLink = async (s: LiveSale, status: LinkStatus) => {
+    await supabase
+      .from("live_sales")
+      .update({ link_status: status, last_checked_at: new Date().toISOString() })
+      .eq("id", s.id);
     await loadAllData();
   };
 
@@ -792,7 +943,8 @@ export default function AdminVaultPage() {
           [
             { id: "analytics", label: "01 • Performance", icon: BarChart3 },
             { id: "products", label: "02 • Product Studio", icon: Package },
-            { id: "settings", label: "03 • Global Settings", icon: Settings },
+            { id: "live_sales", label: "03 • Live Sales", icon: Flame },
+            { id: "settings", label: "04 • Global Settings", icon: Settings },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -1533,6 +1685,91 @@ export default function AdminVaultPage() {
               </div>
             </div>
 
+            {/* Complete the Fit (Pair With) Multi-Select Picker */}
+            <div className="mt-5 rounded-2xl border border-[var(--border)] bg-[var(--bg)]/40 p-4">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
+                  Complete the Fit (Pair With ZR-XXX)
+                </label>
+                {pairWithCodes.length > 0 && (
+                  <span className="text-[11px] font-medium text-[#D4AF37]">
+                    {pairWithCodes.length} selected
+                  </span>
+                )}
+              </div>
+
+              {pairWithCodes.length > 0 && (
+                <div className="mb-3 flex flex-wrap gap-1.5">
+                  {pairWithCodes.map((code) => (
+                    <button
+                      key={code}
+                      type="button"
+                      onClick={() =>
+                        setPairWithCodes((prev) =>
+                          prev.filter((c) => c !== code)
+                        )
+                      }
+                      className="inline-flex items-center gap-1 rounded-full bg-[#D4AF37] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#0A0A0A]"
+                    >
+                      <span>{code}</span>
+                      <X className="h-3 w-3" />
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <input
+                type="text"
+                value={pairSearch}
+                onChange={(e) => setPairSearch(e.target.value)}
+                placeholder="Search ZR-XXX or product title to pair..."
+                className="mb-2.5 min-h-[40px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 text-xs text-[var(--fg)] focus:outline-none focus:border-[#D4AF37]"
+              />
+
+              <div className="max-h-36 space-y-1 overflow-y-auto pr-1">
+                {products
+                  .filter((cand) => {
+                    if (cand.id === editingId) return false;
+                    const q = pairSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      cand.product_code.toLowerCase().includes(q) ||
+                      cand.title.toLowerCase().includes(q)
+                    );
+                  })
+                  .slice(0, 20)
+                  .map((cand) => {
+                    const selected = pairWithCodes.includes(cand.product_code);
+                    return (
+                      <button
+                        key={cand.id}
+                        type="button"
+                        onClick={() =>
+                          setPairWithCodes((prev) =>
+                            selected
+                              ? prev.filter((c) => c !== cand.product_code)
+                              : [...prev, cand.product_code]
+                          )
+                        }
+                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition ${
+                          selected
+                            ? "border border-[#D4AF37] bg-[#D4AF37]/15 text-[var(--fg)]"
+                            : "border border-transparent hover:bg-black/5 text-[var(--muted)]"
+                        }`}
+                      >
+                        <span className="truncate">
+                          <strong className="font-mono text-[#D4AF37]">
+                            {cand.product_code}
+                          </strong>{" "}
+                          — {cand.title}
+                        </span>
+                        {selected && <Check className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]" />}
+                      </button>
+                    );
+                  })}
+              </div>
+            </div>
+
             <div className="mt-6 flex flex-wrap items-center gap-4">
               <TactileButton
                 type="submit"
@@ -1553,6 +1790,58 @@ export default function AdminVaultPage() {
               )}
             </div>
           </form>
+
+          {/* Link Health Summary Card (Smart Link & Stock Auto-Guard) */}
+          <section className="liquid-glass rounded-3xl p-4 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="flex items-center gap-2 text-sm font-medium text-[var(--fg)]">
+                  <ShieldCheck className="h-4 w-4 text-[#D4AF37]" />
+                  <span>Link Health Auto-Guard</span>
+                </h2>
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                  <span className="rounded-full bg-emerald-500/15 px-2.5 py-1 font-medium text-emerald-700">
+                    Healthy:{" "}
+                    {
+                      products.filter(
+                        (p) => !p.link_status || p.link_status === "healthy"
+                      ).length
+                    }
+                  </span>
+                  <span className="rounded-full bg-amber-500/15 px-2.5 py-1 font-medium text-amber-700">
+                    Check Needed:{" "}
+                    {
+                      products.filter((p) => p.link_status === "check_needed")
+                        .length
+                    }
+                  </span>
+                  <span className="rounded-full bg-red-500/15 px-2.5 py-1 font-medium text-red-700">
+                    Broken:{" "}
+                    {products.filter((p) => p.link_status === "broken").length}
+                  </span>
+                </div>
+              </div>
+
+              <TactileButton
+                type="button"
+                onClick={handleVerifyAllLinks}
+                disabled={verifyingLinks}
+                className="flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--fg)] px-5 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--bg)]"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${verifyingLinks ? "animate-spin" : ""}`}
+                />
+                <span>
+                  {verifyingLinks ? "Verifying..." : "Verify All Links"}
+                </span>
+              </TactileButton>
+            </div>
+            {verifyMsg && (
+              <p className="mt-3 text-xs font-medium text-[#D4AF37]">
+                {verifyMsg}
+              </p>
+            )}
+          </section>
 
           {/* Searchable Catalog Table */}
           <section className="liquid-glass rounded-3xl p-4 sm:p-6">
@@ -1629,16 +1918,58 @@ export default function AdminVaultPage() {
                         ₹{p.discounted_price.toLocaleString("en-IN")}
                       </td>
                       <td className="py-2.5 px-3">
-                        <span
-                          className={
-                            p.is_active ? "text-[#D4AF37]" : "text-[var(--muted)]"
-                          }
-                        >
-                          {p.is_active ? "Active" : "Hidden"}
-                        </span>
+                        <div className="flex flex-col gap-1">
+                          <span
+                            className={
+                              p.is_active ? "text-[#D4AF37]" : "text-[var(--muted)]"
+                            }
+                          >
+                            {p.is_active ? "Active" : "Hidden"}
+                          </span>
+                          {p.affiliate_url && (
+                            <span
+                              className={`inline-block w-fit rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                                p.link_status === "broken"
+                                  ? "bg-red-500/15 text-red-700"
+                                  : p.link_status === "check_needed"
+                                  ? "bg-amber-500/15 text-amber-700"
+                                  : "bg-emerald-500/15 text-emerald-700"
+                              }`}
+                            >
+                              {p.link_status === "broken"
+                                ? "Broken"
+                                : p.link_status === "check_needed"
+                                ? "Check Needed"
+                                : "Healthy"}
+                            </span>
+                          )}
+                          {p.last_checked_at && (
+                            <span className="text-[10px] text-[var(--muted)]">
+                              {new Date(p.last_checked_at).toLocaleDateString("en-IN")}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-2.5 pl-3">
-                        <div className="flex items-center justify-end gap-2">
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          {p.affiliate_url && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleOverrideProductLink(p, "healthy")}
+                                className="rounded-full border border-emerald-500/30 px-2 py-1 text-[10px] font-medium text-emerald-700 hover:bg-emerald-500/10"
+                              >
+                                Mark Healthy
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleOverrideProductLink(p, "broken")}
+                                className="rounded-full border border-red-500/30 px-2 py-1 text-[10px] font-medium text-red-700 hover:bg-red-500/10"
+                              >
+                                Mark Broken
+                              </button>
+                            </>
+                          )}
                           <button
                             type="button"
                             onClick={() => handleEditProduct(p)}
@@ -1695,7 +2026,258 @@ export default function AdminVaultPage() {
         </div>
       )}
 
-      {/* TAB 03: GLOBAL SETTINGS */}
+      {/* TAB 03: LIVE SALES */}
+      {activeTab === "live_sales" && (
+        <div className="space-y-8">
+          <form
+            onSubmit={handleSaveSale}
+            className="liquid-glass rounded-3xl p-5 sm:p-7"
+          >
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-medium text-[var(--fg)]">
+                  {saleEditingId
+                    ? "Edit Live Sale Banner"
+                    : "+ Add Live Sale Banner"}
+                </h2>
+                <p className="text-xs text-[var(--muted)]">
+                  Shown on the homepage right below the category strip.
+                </p>
+              </div>
+              {saleEditingId && (
+                <TactileButton
+                  type="button"
+                  onClick={resetSaleForm}
+                  className="liquid-glass rounded-full px-4 py-2 text-xs text-[var(--muted)]"
+                >
+                  Cancel Edit
+                </TactileButton>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
+                  Sale Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={saleTitle}
+                  onChange={(e) => setSaleTitle(e.target.value)}
+                  placeholder="Myntra End of Reason Sale"
+                  className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 text-sm text-[var(--fg)]"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
+                  Subtitle
+                </label>
+                <input
+                  type="text"
+                  value={saleSubtitle}
+                  onChange={(e) => setSaleSubtitle(e.target.value)}
+                  placeholder="Flat 50–70% off curated streetwear"
+                  className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 text-sm text-[var(--fg)]"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
+                  Platform *
+                </label>
+                <select
+                  value={salePlatform}
+                  onChange={(e) =>
+                    setSalePlatform(e.target.value as AffiliatePlatform)
+                  }
+                  className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 text-sm text-[var(--fg)]"
+                >
+                  <option value="myntra">Myntra</option>
+                  <option value="meesho">Meesho</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
+                  Badge Text
+                </label>
+                <input
+                  type="text"
+                  value={saleBadgeText}
+                  onChange={(e) => setSaleBadgeText(e.target.value)}
+                  placeholder="LIVE SALE"
+                  className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 text-sm text-[var(--fg)]"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
+                  Wishlink URL *
+                </label>
+                <input
+                  type="url"
+                  required
+                  value={saleWishlinkUrl}
+                  onChange={(e) => setSaleWishlinkUrl(e.target.value)}
+                  placeholder="https://wishlink.com/..."
+                  className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 font-mono text-xs text-[var(--fg)]"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
+                  Banner Image URL (Optional)
+                </label>
+                <input
+                  type="url"
+                  value={saleBannerUrl}
+                  onChange={(e) => setSaleBannerUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 font-mono text-xs text-[var(--fg)]"
+                />
+              </div>
+              <div className="flex items-end gap-4">
+                <div className="flex-1">
+                  <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
+                    Sort Order
+                  </label>
+                  <input
+                    type="number"
+                    value={saleSortOrder}
+                    onChange={(e) => setSaleSortOrder(e.target.value)}
+                    className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 text-sm text-[var(--fg)]"
+                  />
+                </div>
+                <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-xs text-[var(--fg)]">
+                  <input
+                    type="checkbox"
+                    checked={saleIsActive}
+                    onChange={(e) => setSaleIsActive(e.target.checked)}
+                    className="h-4 w-4 accent-[#D4AF37]"
+                  />
+                  <span>Active</span>
+                </label>
+              </div>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center gap-4">
+              <TactileButton
+                type="submit"
+                disabled={savingSale}
+                className="min-h-[46px] rounded-full bg-[var(--fg)] px-6 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--bg)]"
+              >
+                {savingSale
+                  ? "Saving..."
+                  : saleEditingId
+                  ? "Update Live Sale"
+                  : "Publish Live Sale"}
+              </TactileButton>
+              {saleMsg && (
+                <span className="text-xs text-[#D4AF37]">{saleMsg}</span>
+              )}
+            </div>
+          </form>
+
+          {/* Live Sales List */}
+          <section className="liquid-glass rounded-3xl p-4 sm:p-6">
+            <h3 className="mb-4 text-sm font-medium text-[var(--fg)]">
+              Live Sale Banners ({liveSales.length})
+            </h3>
+            {liveSales.length === 0 ? (
+              <p className="py-6 text-center text-xs text-[var(--muted)]">
+                No live sales added yet.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {liveSales.map((s) => (
+                  <div
+                    key={s.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] p-3.5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-[#D4AF37] px-2 py-0.5 text-[10px] font-bold uppercase text-[#0A0A0A]">
+                          {s.badge_text}
+                        </span>
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                          {s.platform}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                            s.link_status === "broken"
+                              ? "bg-red-500/15 text-red-700"
+                              : s.link_status === "check_needed"
+                              ? "bg-amber-500/15 text-amber-700"
+                              : "bg-emerald-500/15 text-emerald-700"
+                          }`}
+                        >
+                          {s.link_status || "healthy"}
+                        </span>
+                        <span className="text-[11px] font-semibold text-[#D4AF37]">
+                          {s.click_count || 0} clicks
+                        </span>
+                      </div>
+                      <p className="mt-1 truncate text-sm font-semibold text-[var(--fg)]">
+                        {s.title}
+                      </p>
+                      {s.last_checked_at && (
+                        <p className="text-[10px] text-[var(--muted)]">
+                          Last checked:{" "}
+                          {new Date(s.last_checked_at).toLocaleString("en-IN")}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleOverrideSaleLink(s, "healthy")}
+                        className="rounded-full border border-emerald-500/30 px-2 py-1 text-[10px] font-medium text-emerald-700 hover:bg-emerald-500/10"
+                      >
+                        Mark Healthy
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOverrideSaleLink(s, "broken")}
+                        className="rounded-full border border-red-500/30 px-2 py-1 text-[10px] font-medium text-red-700 hover:bg-red-500/10"
+                      >
+                        Mark Broken
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleEditSale(s)}
+                        title="Edit"
+                        className="p-2 text-[var(--muted)] hover:text-[var(--fg)]"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleSaleActive(s)}
+                        title={s.is_active ? "Hide" : "Show"}
+                        className="p-2 text-[var(--muted)] hover:text-[var(--fg)]"
+                      >
+                        {s.is_active ? (
+                          <Eye className="h-3.5 w-3.5" />
+                        ) : (
+                          <EyeOff className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteSale(s)}
+                        title="Delete"
+                        className="p-2 text-[var(--muted)] hover:text-[#D4AF37]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* TAB 04: GLOBAL SETTINGS */}
       {activeTab === "settings" && (
         <form
           onSubmit={handleSaveSettings}
@@ -1833,6 +2415,7 @@ export default function AdminVaultPage() {
           [
             { id: "analytics", label: "Analytics", icon: BarChart3 },
             { id: "products", label: "Products", icon: Package },
+            { id: "live_sales", label: "Sales", icon: Flame },
             { id: "settings", label: "Settings", icon: Settings },
           ] as const
         ).map((tab) => {

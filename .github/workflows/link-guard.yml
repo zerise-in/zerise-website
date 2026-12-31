@@ -1,0 +1,19 @@
+name: Daily Link Guard
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  verify-links:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Zérise Link Guard
+        run: |
+          if [ -z "${{ secrets.CRON_SECRET }}" ]; then
+            echo "CRON_SECRET is not configured yet. Skipping."
+            exit 0
+          fi
+          curl -fsSL -X POST "https://zerise.vercel.app/api/admin/verify-links" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"

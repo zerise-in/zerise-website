@@ -6,6 +6,7 @@ import { ArrowRight, Search, X } from "lucide-react";
 import {
   CATEGORIES,
   CATEGORY_IMAGES,
+  LiveSale,
   Product,
   categoryToSlug,
 } from "@/types/product";
@@ -15,9 +16,10 @@ import { ZeriseLogo } from "./ZeriseLogo";
 
 interface StorefrontProps {
   products: Product[];
+  liveSales?: LiveSale[];
 }
 
-export function Storefront({ products }: StorefrontProps) {
+export function Storefront({ products, liveSales = [] }: StorefrontProps) {
   const [query, setQuery] = useState("");
 
   useEffect(() => {
@@ -179,6 +181,81 @@ export function Storefront({ products }: StorefrontProps) {
           })}
         </div>
       </section>
+
+      {/* Live Fashion Sales & Store Drops Strip */}
+      {liveSales.length > 0 && (
+        <section className="mb-6">
+          <div className="mb-2.5 flex items-center justify-between">
+            <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-[var(--fg)]">
+              Live Fashion Sales
+            </h2>
+          </div>
+          <div className="scrollbar-hide flex gap-3 overflow-x-auto pb-2">
+            {liveSales.map((sale) => (
+              <div
+                key={sale.id}
+                className="liquid-glass-card flex w-[82vw] max-w-[330px] shrink-0 flex-col justify-between gap-3 rounded-2xl p-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-full bg-[#D4AF37] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#0A0A0A]">
+                        {sale.badge_text || "LIVE SALE"}
+                      </span>
+                      <span className="rounded-full border border-black/10 bg-white/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--fg)]">
+                        {sale.platform.toUpperCase()}
+                      </span>
+                    </div>
+                    <h3 className="mt-2 truncate text-sm font-semibold text-[var(--fg)]">
+                      {sale.title}
+                    </h3>
+                    {sale.subtitle && (
+                      <p className="mt-0.5 line-clamp-2 text-xs text-[var(--muted)]">
+                        {sale.subtitle}
+                      </p>
+                    )}
+                  </div>
+                  {sale.banner_image_url && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={sale.banner_image_url}
+                      alt={sale.title}
+                      referrerPolicy="no-referrer"
+                      className="h-16 w-16 shrink-0 rounded-xl object-cover shadow-sm"
+                    />
+                  )}
+                </div>
+
+                <div>
+                  <a
+                    href={sale.wishlink_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => {
+                      fetch("/api/track-click", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          targetType: "live_sale",
+                          targetId: sale.id,
+                          sourceContext: "sale_strip",
+                        }),
+                        keepalive: true,
+                      }).catch(() => {});
+                    }}
+                    className="inline-flex min-h-[44px] w-full items-center justify-center rounded-full bg-[var(--fg)] px-4 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--bg)] transition-transform active:scale-[0.97]"
+                  >
+                    Shop Full Sale ↗
+                  </a>
+                  <p className="mt-1.5 text-center text-[10px] text-[var(--muted)]">
+                    Add items to cart right after opening to lock in the deal.
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Search Results Mode (when user types a query) */}
       {query.trim() ? (

@@ -21,12 +21,14 @@ import { ZeriseLogo } from "./ZeriseLogo";
 interface ProductDetailViewProps {
   product: Product;
   relatedProducts: Product[];
+  pairedProducts?: Product[];
   whatsappNumber: string;
 }
 
 export function ProductDetailView({
   product,
   relatedProducts,
+  pairedProducts = [],
   whatsappNumber,
 }: ProductDetailViewProps) {
   const [activeImage, setActiveImage] = useState(0);
@@ -518,6 +520,147 @@ export function ProductDetailView({
           </div>
         </div>
       </div>
+
+      {/* Complete the Fit Hybrid Bundler */}
+      {pairedProducts.length > 0 && (
+        <section className="mt-12">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-lg font-medium tracking-tight text-[var(--fg)]">
+              Complete the Fit
+            </h2>
+            <span className="text-xs font-medium text-[var(--muted)]">
+              {pairedProducts.length} paired item
+              {pairedProducts.length === 1 ? "" : "s"}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {pairedProducts.map((item) => {
+              const itemWaUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
+                `Hi Zérise! I want to order ${item.product_code} (${item.title}) — ₹${item.discounted_price} from Complete the Fit.`
+              )}`;
+              const platformLabel =
+                item.product_type === "affiliate"
+                  ? `Curated Pick • ${(item.platform || "partner").toUpperCase()}`
+                  : "Zérise Product";
+              const affiliateLabel =
+                item.platform === "meesho"
+                  ? "Add on Meesho ↗"
+                  : "Add on Myntra ↗";
+
+              return (
+                <div
+                  key={item.id}
+                  className="liquid-glass-card flex flex-col justify-between gap-3 rounded-2xl p-3.5"
+                >
+                  <div className="flex items-start gap-3">
+                    <Link
+                      href={`/product/${encodeURIComponent(item.product_code)}`}
+                      className="h-20 w-16 shrink-0 overflow-hidden rounded-xl bg-black/5"
+                    >
+                      {item.image_urls?.[0] && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={item.image_urls[0]}
+                          alt={item.title}
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover"
+                        />
+                      )}
+                    </Link>
+
+                    <div className="min-w-0 flex-1">
+                      <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--muted)]">
+                        {item.product_code} • {platformLabel}
+                      </p>
+                      <Link
+                        href={`/product/${encodeURIComponent(item.product_code)}`}
+                        className="mt-0.5 block truncate text-xs font-semibold text-[var(--fg)] hover:underline"
+                      >
+                        {item.title}
+                      </Link>
+                      <div className="mt-1.5 flex items-baseline gap-2">
+                        <span className="text-sm font-semibold text-[var(--fg)]">
+                          ₹{item.discounted_price.toLocaleString("en-IN")}
+                        </span>
+                        {item.original_price > item.discounted_price && (
+                          <span className="text-[11px] text-[var(--muted)] line-through">
+                            ₹{item.original_price.toLocaleString("en-IN")}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {item.product_type === "affiliate" && item.affiliate_url ? (
+                    <a
+                      href={item.affiliate_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => {
+                        fetch("/api/track-click", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            productCode: item.product_code,
+                            action: "affiliate",
+                            targetType: "bundle_item",
+                            sourceContext: "complete_the_fit",
+                          }),
+                          keepalive: true,
+                        }).catch(() => {});
+                      }}
+                      className="inline-flex min-h-[44px] w-full items-center justify-center rounded-full bg-[var(--fg)] px-4 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--bg)] transition-transform active:scale-[0.97]"
+                    >
+                      {affiliateLabel}
+                    </a>
+                  ) : (
+                    <a
+                      href={itemWaUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => {
+                        fetch("/api/track-click", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            productCode: item.product_code,
+                            action: "whatsapp",
+                            targetType: "bundle_item",
+                            sourceContext: "complete_the_fit",
+                          }),
+                          keepalive: true,
+                        }).catch(() => {});
+                      }}
+                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full border border-black/15 bg-white/80 px-4 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--fg)] transition-transform active:scale-[0.97]"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      <span>Order on WhatsApp</span>
+                    </a>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Bundle Total */}
+          <div className="liquid-glass-card mt-3 flex items-center justify-between rounded-2xl px-4 py-3">
+            <span className="text-xs font-medium text-[var(--muted)]">
+              Complete Fit Total ({1 + pairedProducts.length} items)
+            </span>
+            <span className="text-sm font-semibold text-[var(--fg)]">
+              ₹
+              {(
+                product.discounted_price +
+                pairedProducts.reduce(
+                  (sum, item) => sum + (item.discounted_price || 0),
+                  0
+                )
+              ).toLocaleString("en-IN")}
+            </span>
+          </div>
+        </section>
+      )}
 
       {/* You Might Also Like Strip */}
       {relatedProducts.length > 0 && (

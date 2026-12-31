@@ -15,6 +15,7 @@ async function ProductDetailLoader({
 
   let product: Product | null = null;
   let relatedProducts: Product[] = [];
+  let pairedProducts: Product[] = [];
   let whatsappNumber =
     process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "919188631390";
 
@@ -40,14 +41,31 @@ async function ProductDetailLoader({
 
       if (dbProd) {
         product = dbProd as Product;
-        const { data: related } = await supabase
-          .from("products")
-          .select("*")
-          .eq("is_active", true)
-          .eq("category", product.category)
-          .neq("id", product.id)
-          .limit(6);
+        const pairCodes = Array.isArray(product.pair_with_codes)
+          ? product.pair_with_codes.filter(Boolean)
+          : [];
+
+        const [{ data: related }, { data: paired }] = await Promise.all([
+          supabase
+            .from("products")
+            .select("*")
+            .eq("is_active", true)
+            .or("link_status.is.null,link_status.neq.broken")
+            .eq("category", product.category)
+            .neq("id", product.id)
+            .limit(6),
+          pairCodes.length > 0
+            ? supabase
+                .from("products")
+                .select("*")
+                .in("product_code", pairCodes)
+                .eq("is_active", true)
+                .or("link_status.is.null,link_status.neq.broken")
+            : Promise.resolve({ data: null }),
+        ]);
+
         if (related) relatedProducts = related as Product[];
+        if (paired) pairedProducts = paired as Product[];
       }
       if (settings?.whatsapp_number) {
         whatsappNumber = settings.whatsapp_number;
@@ -65,6 +83,7 @@ async function ProductDetailLoader({
     <ProductDetailView
       product={product}
       relatedProducts={relatedProducts}
+      pairedProducts={pairedProducts}
       whatsappNumber={whatsappNumber}
     />
   );

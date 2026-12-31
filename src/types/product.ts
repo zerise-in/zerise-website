@@ -61,6 +61,8 @@ export interface ColorVariant {
   image_urls: string[];
 }
 
+export type LinkStatus = "healthy" | "check_needed" | "broken";
+
 export interface Product {
   id: string;
   product_code: string; // e.g. 'ZR-001'
@@ -90,6 +92,26 @@ export interface Product {
   is_new_drop: boolean;
   buy_clicks: number;
   tryon_count: number;
+  is_active: boolean;
+  pair_with_codes?: string[];
+  link_status?: LinkStatus;
+  last_checked_at?: string | null;
+  last_check_code?: number | null;
+  created_at?: string;
+}
+
+export interface LiveSale {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  platform: AffiliatePlatform;
+  wishlink_url: string;
+  badge_text: string;
+  banner_image_url: string | null;
+  click_count: number;
+  link_status: LinkStatus;
+  last_checked_at: string | null;
+  sort_order: number;
   is_active: boolean;
   created_at?: string;
 }

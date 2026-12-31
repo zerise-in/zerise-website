@@ -255,3 +255,63 @@ begin
   return jsonb_build_object('success', true, 'bonus_added', 5);
 end;
 $$;
+
+-- ================================================================================
+-- ADDITIVE WISHLINK CART-MAX UPGRADE (Live Sales, Complete the Fit, Link Guard)
+-- ================================================================================
+
+create table if not exists live_sales (
+  id uuid default gen_random_uuid() primary key,
+  title text not null,
+  subtitle text,
+  platform text not null,                   -- 'myntra' | 'meesho'
+  wishlink_url text not null,
+  badge_text text default 'LIVE SALE',
+  banner_image_url text,
+  click_count integer default 0,
+  link_status text default 'healthy',       -- 'healthy' | 'check_needed' | 'broken'
+  last_checked_at timestamptz,
+  sort_order integer default 0,
+  is_active boolean default true,
+  created_at timestamptz default now()
+);
+
+alter table live_sales enable row level security;
+
+drop policy if exists "Public read active live_sales" on live_sales;
+create policy "Public read active live_sales"
+  on live_sales for select
+  using (is_active = true);
+
+drop policy if exists "Admin full access live_sales" on live_sales;
+create policy "Admin full access live_sales"
+  on live_sales for all
+  using (auth.jwt() ->> 'email' in ('shanmaxshaji@gmail.com', 'zerise.in@gmail.com'))
+  with check (auth.jwt() ->> 'email' in ('shanmaxshaji@gmail.com', 'zerise.in@gmail.com'));
+
+alter table products
+  add column if not exists pair_with_codes text[] default '{}',
+  add column if not exists link_status text default 'healthy',
+  add column if not exists last_checked_at timestamptz,
+  add column if not exists last_check_code integer;
+
+create table if not exists click_events (
+  id uuid default gen_random_uuid() primary key,
+  target_type text not null,                -- 'product' | 'live_sale' | 'bundle_item'
+  target_id uuid not null,
+  product_code text,
+  source_context text,                      -- 'homepage' | 'pdp' | 'complete_the_fit' | 'sale_strip'
+  created_at timestamptz default now()
+);
+
+alter table click_events enable row level security;
+
+drop policy if exists "Allow public insert click_events" on click_events;
+create policy "Allow public insert click_events"
+  on click_events for insert
+  with check (true);
+
+drop policy if exists "Admin read click_events" on click_events;
+create policy "Admin read click_events"
+  on click_events for select
+  using (auth.jwt() ->> 'email' in ('shanmaxshaji@gmail.com', 'zerise.in@gmail.com'));
