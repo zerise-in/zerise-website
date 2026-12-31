@@ -206,7 +206,7 @@ export default function AccountPage() {
 
   const handleCopyReferral = async () => {
     if (!profile) return;
-    const url = `${window.location.origin}/?ref=${profile.referral_code}`;
+    const url = `https://zerise.vercel.app/?ref=${profile.referral_code}`;
     await navigator.clipboard.writeText(url);
     setCopiedRef(true);
     setTimeout(() => setCopiedRef(false), 1600);
@@ -388,7 +388,7 @@ export default function AccountPage() {
           </h2>
           <div className="mt-3 flex min-h-[46px] items-center justify-between rounded-2xl border border-[var(--border)] bg-white/80 px-3.5 py-2">
             <code className="truncate font-mono text-xs text-[var(--fg)]">
-              zerise.in/?ref={profile.referral_code}
+              zerise.vercel.app/?ref={profile.referral_code}
             </code>
             <TactileButton
               type="button"
