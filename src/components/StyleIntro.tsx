@@ -60,23 +60,21 @@ export function StyleIntro({ heroVideoUrl }: StyleIntroProps) {
           transition={{ duration: 0.4, ease: "easeInOut" }}
           className="fixed inset-0 z-50 flex flex-col justify-end overflow-hidden bg-[#0A0A0A]"
         >
-          {/* Full-bleed editorial video (when uploaded) or model photo */}
+          {/* Full-bleed editorial video */}
           {heroVideoUrl ? (
             <video
               src={heroVideoUrl}
-              poster="/hero-model.jpg"
               autoPlay
               loop
               muted
               playsInline
+              preload="auto"
               className="absolute inset-0 h-full w-full object-cover object-center"
             />
           ) : (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src="/hero-model.jpg"
-              alt="Zérise Editorial Style"
-              className="absolute inset-0 h-full w-full object-cover object-top"
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-[#0A0A0A]"
             />
           )}
 
@@ -102,7 +100,7 @@ export function StyleIntro({ heroVideoUrl }: StyleIntroProps) {
                 style={{ opacity: labelOpacity }}
                 className="pointer-events-none absolute inset-0 flex items-center justify-center pl-8 text-base font-light tracking-wide text-[#0A0A0A]"
               >
-                Let&apos;s Start
+                Slide to Enter
               </motion.span>
 
               {/* Draggable Circular Thumb */}
@@ -119,14 +117,23 @@ export function StyleIntro({ heroVideoUrl }: StyleIntroProps) {
                     handleUnlock();
                   }
                 }}
-                aria-label="Slide right to start"
+                aria-label="Slide right to enter"
                 role="slider"
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={0}
                 className="relative z-10 flex h-[46px] w-[46px] cursor-grab items-center justify-center rounded-full bg-[#0A0A0A] text-white shadow-md active:cursor-grabbing"
               >
-                <ChevronRight className="h-5 w-5" strokeWidth={1.75} />
+                <motion.div
+                  animate={{ x: [0, 3, 0] }}
+                  transition={{
+                    duration: 1.5,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                  }}
+                >
+                  <ChevronRight className="h-5 w-5" strokeWidth={1.75} />
+                </motion.div>
               </motion.div>
             </div>
           </div>
