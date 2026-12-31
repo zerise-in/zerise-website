@@ -139,7 +139,7 @@ export default function AccountPage() {
     } else {
       setOtpSent(true);
       setAuthMessage(
-        "Check your email for the 6-digit login code or click the sign-in link."
+        "Check your email for the 8-digit login code or click the sign-in link."
       );
     }
   };
@@ -275,7 +275,7 @@ export default function AccountPage() {
                 required
                 value={otpCode}
                 onChange={(e) => setOtpCode(e.target.value)}
-                placeholder="Enter 6-digit code"
+                placeholder="Enter 8-digit code"
                 className="min-h-[46px] w-full rounded-2xl border border-[var(--border)] bg-white/80 px-3 py-2.5 text-center font-mono text-sm tracking-[0.25em] text-[var(--fg)] focus:outline-none"
               />
               <TactileButton
