@@ -47,6 +47,8 @@ export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [triesLeft, setTriesLeft] = useState<number>(2);
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
+  const [showLimitModal, setShowLimitModal] = useState<boolean>(false);
 
   useEffect(() => {
     (async () => {
@@ -56,6 +58,7 @@ export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
           data: { user },
         } = await supabase.auth.getUser();
         if (user) {
+          setIsLoggedIn(true);
           const { data: prof } = await supabase
             .from("profiles")
             .select("daily_tries_used, daily_limit, bonus_credits, bonus_tries")
@@ -66,14 +69,19 @@ export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
               (prof.daily_limit || 10) +
               (prof.bonus_credits || 0) +
               (prof.bonus_tries || 0);
-            setTriesLeft(Math.max(0, total - (prof.daily_tries_used || 0)));
+            const left = Math.max(0, total - (prof.daily_tries_used || 0));
+            setTriesLeft(left);
+            if (left === 0) setShowLimitModal(true);
           }
         } else {
+          setIsLoggedIn(false);
           const todayKey = `zerise_guest_tries_${new Date()
             .toISOString()
             .slice(0, 10)}`;
           const used = parseInt(localStorage.getItem(todayKey) || "0", 10);
-          setTriesLeft(Math.max(0, 2 - used));
+          const left = Math.max(0, 2 - used);
+          setTriesLeft(left);
+          if (left === 0) setShowLimitModal(true);
         }
       } catch {
         // Default to 2
@@ -103,6 +111,10 @@ export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
   };
 
   const handleGenerate = async () => {
+    if (triesLeft <= 0) {
+      setShowLimitModal(true);
+      return;
+    }
     if (!personPreview) return;
     setLoading(true);
     setErrorMsg(null);
@@ -121,6 +133,10 @@ export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
       });
       const data = await res.json();
       if (!res.ok) {
+        if (res.status === 429) {
+          setTriesLeft(0);
+          setShowLimitModal(true);
+        }
         setErrorMsg(data.error || "Virtual Try-On failed.");
       } else {
         const restored = cropBox
@@ -290,15 +306,74 @@ export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
               className="mt-4 flex min-h-[50px] w-full items-center justify-center rounded-full border border-black/10 bg-white px-6 text-sm font-light tracking-wide shadow-sm hover:border-[#D4AF37]"
             >
               <span className="text-gold-flash">
-                {loading ? "Processing..." : "Wear It Out"}
+                {loading
+                  ? "Processing..."
+                  : triesLeft <= 0
+                  ? isLoggedIn
+                    ? "Refer Friends to Continue"
+                    : "Sign In to Continue"
+                  : "Wear It Out"}
               </span>
             </TactileButton>
+
+            {triesLeft <= 0 && (
+              <div className="mt-3 rounded-2xl border border-[#D4AF37]/40 bg-[#D4AF37]/10 p-3 text-xs text-[var(--fg)]">
+                <p className="font-medium">
+                  {isLoggedIn
+                    ? "Daily tries limit reached. Refer friends to unlock +5 bonus tries!"
+                    : "2 free guest tries used. Sign in or refer friends to continue wearing it out."}
+                </p>
+                <Link
+                  href="/account"
+                  className="mt-2 inline-flex min-h-[36px] items-center rounded-full bg-[#0A0A0A] px-4 text-[11px] font-semibold uppercase tracking-wider text-white"
+                >
+                  {isLoggedIn ? "Refer & Earn Tries" : "Sign In / Refer"}
+                </Link>
+              </div>
+            )}
 
             {errorMsg && (
               <p className="mt-3 text-xs text-[#D4AF37]">{errorMsg}</p>
             )}
           </div>
         </div>
+
+        {/* Limit Reached Popup Modal */}
+        {showLimitModal && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+          >
+            <div className="liquid-glass-card w-full max-w-sm rounded-3xl p-6 text-center shadow-2xl">
+              <h3 className="text-lg font-medium tracking-tight text-[var(--fg)]">
+                {isLoggedIn
+                  ? "Daily Tries Limit Reached"
+                  : "Free Guest Tries Used"}
+              </h3>
+              <p className="mt-2 text-xs leading-relaxed text-[var(--muted)]">
+                {isLoggedIn
+                  ? "You have used all your tries for today. Refer friends on your account page to unlock +5 bonus tries, or come back tomorrow."
+                  : "You have used your 2 free guest tries for today. Log in to get 10 free tries daily, or refer friends to continue wearing it out!"}
+              </p>
+              <div className="mt-5 flex flex-col gap-2.5">
+                <Link
+                  href="/account"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center rounded-full bg-[#0A0A0A] px-5 text-xs font-semibold uppercase tracking-[0.16em] text-white"
+                >
+                  {isLoggedIn ? "Refer Friends" : "Sign In to Continue"}
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setShowLimitModal(false)}
+                  className="min-h-[40px] w-full rounded-full border border-black/10 px-4 text-xs font-medium text-[var(--muted)] hover:text-[var(--fg)]"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Right: Studio Canvas */}
         <div className="lg:col-span-7 space-y-5">

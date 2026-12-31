@@ -59,6 +59,8 @@ export interface ColorVariant {
   name: string;
   hex: string;
   image_urls: string[];
+  original_price?: number;
+  discounted_price?: number;
 }
 
 export type LinkStatus = "healthy" | "check_needed" | "broken";

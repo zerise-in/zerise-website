@@ -54,11 +54,19 @@ export function ProductDetailView({
       : product.image_urls?.length > 0
       ? product.image_urls
       : [];
+  const displayDiscountedPrice =
+    activeVariant?.discounted_price && activeVariant.discounted_price > 0
+      ? activeVariant.discounted_price
+      : product.discounted_price;
+  const displayOriginalPrice =
+    activeVariant?.original_price && activeVariant.original_price > 0
+      ? activeVariant.original_price
+      : product.original_price;
   const discountPercent =
-    product.original_price > product.discounted_price
+    displayOriginalPrice > displayDiscountedPrice
       ? Math.round(
-          ((product.original_price - product.discounted_price) /
-            product.original_price) *
+          ((displayOriginalPrice - displayDiscountedPrice) /
+            displayOriginalPrice) *
             100
         )
       : 0;
@@ -102,7 +110,7 @@ export function ProductDetailView({
   };
 
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
-    `Hi ZÉRISE! I'd like to order ${product.product_code} — ${product.title} (Size: ${selectedSize}${selectedColorName ? `, Color: ${selectedColorName}` : ""}, Price: ₹${product.discounted_price.toLocaleString("en-IN")}).`
+    `Hi ZÉRISE! I'd like to order ${product.product_code} — ${product.title} (Size: ${selectedSize}${selectedColorName ? `, Color: ${selectedColorName}` : ""}, Price: ₹${displayDiscountedPrice.toLocaleString("en-IN")}).`
   )}`;
 
   const specRows = [
@@ -267,11 +275,11 @@ export function ProductDetailView({
           <div className="liquid-glass-card rounded-2xl p-4">
             <div className="flex flex-wrap items-baseline gap-3">
               <span className="text-2xl font-bold tracking-tight text-[var(--fg)]">
-                ₹{product.discounted_price.toLocaleString("en-IN")}
+                ₹{displayDiscountedPrice.toLocaleString("en-IN")}
               </span>
-              {product.original_price > product.discounted_price && (
+              {displayOriginalPrice > displayDiscountedPrice && (
                 <span className="text-sm text-[var(--muted)] line-through">
-                  ₹{product.original_price.toLocaleString("en-IN")}
+                  ₹{displayOriginalPrice.toLocaleString("en-IN")}
                 </span>
               )}
               {discountPercent > 0 && (
@@ -438,12 +446,12 @@ export function ProductDetailView({
                 {specRows.map((row) => (
                   <div
                     key={row.label}
-                    className="flex items-center justify-between gap-2 rounded-2xl bg-white/80 px-3 py-2.5 text-xs shadow-xs ring-1 ring-black/5"
+                    className="flex flex-col justify-between gap-1 rounded-2xl bg-white/80 px-3.5 py-2.5 text-xs shadow-xs ring-1 ring-black/5"
                   >
-                    <span className="truncate text-[11px] text-[var(--muted)]">
+                    <span className="text-[10px] font-medium uppercase tracking-wider text-[var(--muted)]">
                       {row.label}
                     </span>
-                    <span className="truncate font-semibold text-[var(--fg)]">
+                    <span className="break-words text-xs font-semibold leading-snug text-[var(--fg)]">
                       {row.value}
                     </span>
                   </div>
@@ -685,11 +693,11 @@ export function ProductDetailView({
         <div className="flex items-center gap-2">
           <div className="min-w-[74px]">
             <p className="text-sm font-semibold text-[var(--fg)]">
-              ₹{product.discounted_price.toLocaleString("en-IN")}
+              ₹{displayDiscountedPrice.toLocaleString("en-IN")}
             </p>
-            {product.original_price > product.discounted_price && (
+            {displayOriginalPrice > displayDiscountedPrice && (
               <p className="text-[10px] text-[var(--muted)] line-through">
-                ₹{product.original_price.toLocaleString("en-IN")}
+                ₹{displayOriginalPrice.toLocaleString("en-IN")}
               </p>
             )}
           </div>
