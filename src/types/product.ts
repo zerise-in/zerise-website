@@ -35,6 +35,7 @@ export const CATEGORY_IMAGES: Record<string, string> = {
   cargos: "/categories/cargos.png",
   trousers: "/categories/trousers.png",
   jackets: "/categories/jackets.png",
+  hoodies: "/categories/hoodies.png",
   accessories: "/categories/accessories.png",
 };
 
