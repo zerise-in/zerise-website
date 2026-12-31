@@ -126,57 +126,21 @@ export function Storefront({ products }: StorefrontProps) {
       <section className="mb-3 grid grid-cols-2 gap-3">
         <Link
           href="/category/curated-picks"
-          className="liquid-glass-card group flex min-h-[72px] items-center justify-between gap-2.5 rounded-2xl p-3.5 transition-transform hover:border-[#D4AF37] active:scale-[0.97]"
+          className="liquid-glass-card flex min-h-[60px] w-full items-center justify-center rounded-2xl px-3 py-3 text-center transition-transform hover:border-[#D4AF37] active:scale-[0.97]"
         >
-          <div className="min-w-0">
-            <span className="block truncate text-xs font-semibold tracking-wide text-[var(--fg)] sm:text-sm">
-              Curated Picks
-            </span>
-            <span className="mt-0.5 block text-[11px] text-[var(--muted)]">
-              {curatedPicks.length > 0
-                ? `${curatedPicks.length} curated find${curatedPicks.length === 1 ? "" : "s"}`
-                : "Explore finds →"}
-            </span>
-          </div>
-          {curatedPicks[0]?.image_urls?.[0] ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={curatedPicks[0].image_urls[0]}
-              alt="Curated Picks"
-              referrerPolicy="no-referrer"
-              className="h-12 w-12 shrink-0 rounded-xl object-cover shadow-sm"
-            />
-          ) : (
-            <ArrowRight className="h-4 w-4 shrink-0 text-[#D4AF37] transition-transform group-hover:translate-x-0.5" />
-          )}
+          <span className="text-sm font-semibold tracking-wide text-[var(--fg)] sm:text-base">
+            Curated Picks
+          </span>
         </Link>
 
         <Link
           href="/category/zerise-products"
-          className="liquid-glass-card group flex min-h-[72px] items-center justify-between gap-2.5 rounded-2xl p-3.5 transition-transform hover:border-[#D4AF37] active:scale-[0.97]"
+          className="liquid-glass-card flex min-h-[60px] w-full items-center justify-center rounded-2xl px-3 py-3 text-center transition-transform hover:border-[#D4AF37] active:scale-[0.97]"
         >
-          <div className="min-w-0">
-            <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-[var(--fg)] sm:text-sm">
-              <ZeriseLogo height={13} forceTheme="light" />
-              <span className="truncate">Products</span>
-            </span>
-            <span className="mt-0.5 block text-[11px] text-[var(--muted)]">
-              {zeriseProducts.length > 0
-                ? `${zeriseProducts.length} brand drop${zeriseProducts.length === 1 ? "" : "s"}`
-                : "Explore drops →"}
-            </span>
-          </div>
-          {zeriseProducts[0]?.image_urls?.[0] ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={zeriseProducts[0].image_urls[0]}
-              alt="Zérise Products"
-              referrerPolicy="no-referrer"
-              className="h-12 w-12 shrink-0 rounded-xl object-cover shadow-sm"
-            />
-          ) : (
-            <ArrowRight className="h-4 w-4 shrink-0 text-[#D4AF37] transition-transform group-hover:translate-x-0.5" />
-          )}
+          <span className="flex items-center justify-center gap-1.5 text-sm font-semibold tracking-wide text-[var(--fg)] sm:text-base">
+            <ZeriseLogo height={15} forceTheme="light" />
+            <span>Products</span>
+          </span>
         </Link>
       </section>
 
