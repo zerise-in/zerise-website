@@ -12,6 +12,7 @@ import {
   EyeOff,
   Flame,
   Link2,
+  Layers,
   Lock,
   LogOut,
   Package,
@@ -66,7 +67,26 @@ interface ProfileRow {
   last_login_date: string;
 }
 
-type AdminTab = "analytics" | "products" | "live_sales" | "hangings" | "settings";
+interface BulkDraftItem {
+  id: string;
+  wishlink_url: string;
+  platform: AffiliatePlatform;
+  title: string;
+  image_url: string;
+  discounted_price: string;
+  original_price: string;
+  category: string;
+  sale_tag: string;
+  status: "success" | "partial" | "blocked";
+}
+
+type AdminTab =
+  | "analytics"
+  | "products"
+  | "bulk_import"
+  | "live_sales"
+  | "hangings"
+  | "settings";
 
 function getNextBrandCode(products: Product[]): string {
   let maxNum = 0;
@@ -163,6 +183,17 @@ export default function AdminVaultPage() {
   const [showSantaHat, setShowSantaHat] = useState(false);
   const [showSnowfall, setShowSnowfall] = useState(false);
   const [show2027, setShow2027] = useState(false);
+
+  // Bulk Wishlink Importer State
+  const [bulkUrlsText, setBulkUrlsText] = useState("");
+  const [bulkDefaultCategory, setBulkDefaultCategory] = useState<string>("Shirts");
+  const [bulkDefaultSaleTag, setBulkDefaultSaleTag] = useState("");
+  const [bulkDefaultActive, setBulkDefaultActive] = useState(true);
+  const [bulkFetching, setBulkFetching] = useState(false);
+  const [bulkProgress, setBulkProgress] = useState<string | null>(null);
+  const [bulkImporting, setBulkImporting] = useState(false);
+  const [bulkMsg, setBulkMsg] = useState<string | null>(null);
+  const [bulkItems, setBulkItems] = useState<BulkDraftItem[]>([]);
   const [colorVariants, setColorVariants] = useState<ColorVariant[]>([]);
   const [variantName, setVariantName] = useState("");
   const [variantHex, setVariantHex] = useState("#0A0A0A");
@@ -821,6 +852,146 @@ export default function AdminVaultPage() {
     setSavingHanging(false);
   };
 
+  const handleBulkFetch = async () => {
+    const rawLines = bulkUrlsText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => /^https?:\/\//i.test(l));
+    const uniqueUrls = Array.from(new Set(rawLines));
+    if (uniqueUrls.length === 0) {
+      setBulkMsg("Paste at least one valid Wishlink URL (starting with http/https).");
+      return;
+    }
+
+    setBulkFetching(true);
+    setBulkMsg(null);
+    const collected: BulkDraftItem[] = [];
+
+    try {
+      const chunkSize = 5;
+      for (let i = 0; i < uniqueUrls.length; i += chunkSize) {
+        const chunk = uniqueUrls.slice(i, i + chunkSize);
+        setBulkProgress(
+          `Fetching ${i + 1}–${Math.min(i + chunkSize, uniqueUrls.length)} of ${uniqueUrls.length}...`
+        );
+
+        const res = await fetch("/api/admin/bulk-fetch-wishlink", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ urls: chunk }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Bulk fetch failed.");
+        }
+
+        const fetched = (data.items || []) as Array<{
+          wishlink_url: string;
+          platform: "myntra" | "meesho" | "other";
+          title: string;
+          image_url: string;
+          discounted_price: number | null;
+          original_price: number | null;
+          status: "success" | "partial" | "blocked";
+        }>;
+
+        fetched.forEach((it, idx) => {
+          collected.push({
+            id: `${Date.now()}-${i + idx}`,
+            wishlink_url: it.wishlink_url,
+            platform: it.platform === "meesho" ? "meesho" : "myntra",
+            title: it.title || "",
+            image_url: it.image_url || "",
+            discounted_price: it.discounted_price ? String(it.discounted_price) : "",
+            original_price: it.original_price ? String(it.original_price) : "",
+            category: bulkDefaultCategory,
+            sale_tag: bulkDefaultSaleTag.trim(),
+            status: it.status,
+          });
+        });
+      }
+
+      setBulkItems(collected);
+      setBulkProgress(null);
+      setBulkMsg(`Fetched ${collected.length} link(s). Review below and click Import.`);
+    } catch (err) {
+      setBulkProgress(null);
+      setBulkMsg(err instanceof Error ? err.message : "Bulk fetch failed.");
+    } finally {
+      setBulkFetching(false);
+    }
+  };
+
+  const handleBulkImportSave = async () => {
+    if (bulkItems.length === 0) return;
+
+    const invalid = bulkItems.find(
+      (it) =>
+        !it.title.trim() ||
+        !(parseInt(it.discounted_price, 10) > 0) ||
+        !it.image_url.trim() ||
+        !it.wishlink_url.trim()
+    );
+    if (invalid) {
+      setBulkMsg(
+        "Every row needs a Title, Discounted Price, Image URL, and Affiliate URL before importing."
+      );
+      return;
+    }
+
+    setBulkImporting(true);
+    setBulkMsg(null);
+
+    try {
+      let maxNum = 0;
+      for (const p of products) {
+        const m = p.product_code.match(/^ZR-(\d+)$/i);
+        if (m) {
+          const n = parseInt(m[1], 10);
+          if (n > maxNum) maxNum = n;
+        }
+      }
+
+      const payloads = bulkItems.map((it, idx) => {
+        const disc = parseInt(it.discounted_price, 10) || 0;
+        const origRaw = parseInt(it.original_price, 10) || 0;
+        const orig = origRaw >= disc ? origRaw : disc;
+        const code = `ZR-${String(maxNum + idx + 1).padStart(3, "0")}`;
+
+        return {
+          product_code: code,
+          product_type: "affiliate" as const,
+          platform: it.platform,
+          title: it.title.trim(),
+          category: it.category || bulkDefaultCategory,
+          sub_category: it.sale_tag.trim() || null,
+          gender: "Unisex",
+          original_price: orig,
+          discounted_price: disc,
+          image_urls: [it.image_url.trim()],
+          sizes: ["S", "M", "L", "XL"],
+          affiliate_url: it.wishlink_url.trim(),
+          is_new_drop: true,
+          tryon_enabled: true,
+          is_active: bulkDefaultActive,
+        };
+      });
+
+      const { error } = await supabase.from("products").insert(payloads);
+      if (error) throw error;
+
+      const count = payloads.length;
+      setBulkItems([]);
+      setBulkUrlsText("");
+      await loadAllData();
+      setBulkMsg(`Imported ${count} product${count === 1 ? "" : "s"} to Zérise!`);
+    } catch (err) {
+      setBulkMsg(err instanceof Error ? err.message : "Batch import failed.");
+    } finally {
+      setBulkImporting(false);
+    }
+  };
+
   const handleIncrementVerifiedPurchase = async (prof: ProfileRow) => {
     await supabase
       .from("profiles")
@@ -1090,9 +1261,10 @@ export default function AdminVaultPage() {
           [
             { id: "analytics", label: "01 • Performance", icon: BarChart3 },
             { id: "products", label: "02 • Product Studio", icon: Package },
-            { id: "live_sales", label: "03 • Live Sales", icon: Flame },
-            { id: "hangings", label: "04 • Event Hangings", icon: Star },
-            { id: "settings", label: "05 • Global Settings", icon: Settings },
+            { id: "bulk_import", label: "03 • Bulk Import", icon: Layers },
+            { id: "live_sales", label: "04 • Live Sales", icon: Flame },
+            { id: "hangings", label: "05 • Event Hangings", icon: Star },
+            { id: "settings", label: "06 • Global Settings", icon: Settings },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -2214,7 +2386,326 @@ export default function AdminVaultPage() {
         </div>
       )}
 
-      {/* TAB 03: LIVE SALES */}
+      {/* TAB 03: BULK WISHLINK IMPORTER */}
+      {activeTab === "bulk_import" && (
+        <div className="space-y-6">
+          {/* Step A: Paste Input Area */}
+          <section className="liquid-glass rounded-3xl p-5 sm:p-7">
+            <h2 className="text-base font-medium text-[var(--fg)]">
+              Bulk Wishlink Importer
+            </h2>
+            <p className="mt-1 text-xs text-[var(--muted)]">
+              Paste multiple Wishlink URLs (one per line) to auto-fetch titles, images, and prices while preserving your exact Wishlink links.
+            </p>
+
+            <div className="mt-4">
+              <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
+                Paste Wishlink URLs (one per line)
+              </label>
+              <textarea
+                rows={6}
+                value={bulkUrlsText}
+                onChange={(e) => setBulkUrlsText(e.target.value)}
+                placeholder={"https://wishlink.com/...\nhttps://wishlink.com/..."}
+                className="w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 p-3.5 font-mono text-xs text-[var(--fg)] focus:border-[#D4AF37] focus:outline-none"
+              />
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
+                  Default Category
+                </label>
+                <select
+                  value={bulkDefaultCategory}
+                  onChange={(e) => setBulkDefaultCategory(e.target.value)}
+                  className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 text-xs text-[var(--fg)]"
+                >
+                  {CATEGORY_OPTIONS.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
+                  Default Sale Tag (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={bulkDefaultSaleTag}
+                  onChange={(e) => setBulkDefaultSaleTag(e.target.value)}
+                  placeholder="e.g. winter-sale"
+                  className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 text-xs text-[var(--fg)]"
+                />
+              </div>
+              <label className="flex min-h-[44px] cursor-pointer items-center justify-between rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3.5 text-xs font-medium text-[var(--fg)] sm:mt-5">
+                <span>Active on Import</span>
+                <input
+                  type="checkbox"
+                  checked={bulkDefaultActive}
+                  onChange={(e) => setBulkDefaultActive(e.target.checked)}
+                  className="h-4 w-4 accent-[#D4AF37]"
+                />
+              </label>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <TactileButton
+                type="button"
+                onClick={handleBulkFetch}
+                disabled={bulkFetching}
+                className="min-h-[46px] rounded-full bg-[var(--fg)] px-6 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--bg)]"
+              >
+                {bulkFetching
+                  ? bulkProgress || "Fetching..."
+                  : "Fetch Product Details"}
+              </TactileButton>
+              {bulkMsg && (
+                <span className="text-xs font-medium text-[#D4AF37]">
+                  {bulkMsg}
+                </span>
+              )}
+            </div>
+          </section>
+
+          {/* Step B & C: Interactive Preview & One-Click Save All */}
+          {bulkItems.length > 0 && (
+            <section className="liquid-glass rounded-3xl p-5 sm:p-6">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <h3 className="text-sm font-medium text-[var(--fg)]">
+                  Preview &amp; Quick-Edit ({bulkItems.length} item
+                  {bulkItems.length === 1 ? "" : "s"})
+                </h3>
+                <TactileButton
+                  type="button"
+                  onClick={handleBulkImportSave}
+                  disabled={bulkImporting}
+                  className="min-h-[46px] rounded-full bg-[#D4AF37] px-6 text-xs font-bold uppercase tracking-[0.16em] text-[#0A0A0A]"
+                >
+                  {bulkImporting
+                    ? "Importing..."
+                    : `Import ${bulkItems.length} Product${
+                        bulkItems.length === 1 ? "" : "s"
+                      }`}
+                </TactileButton>
+              </div>
+
+              <div className="space-y-4">
+                {bulkItems.map((item, idx) => {
+                  const updateItem = (patch: Partial<BulkDraftItem>) => {
+                    setBulkItems((prev) =>
+                      prev.map((row) =>
+                        row.id === item.id ? { ...row, ...patch } : row
+                      )
+                    );
+                  };
+                  const missingTitle = !item.title.trim();
+                  const missingPrice = !(parseInt(item.discounted_price, 10) > 0);
+                  const missingImg = !item.image_url.trim();
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="rounded-2xl border border-[var(--border)] bg-white/70 p-4"
+                    >
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-semibold text-[#D4AF37]">
+                            #{idx + 1}
+                          </span>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                              item.status === "success"
+                                ? "bg-emerald-500/15 text-emerald-700"
+                                : item.status === "partial"
+                                ? "bg-amber-500/15 text-amber-700"
+                                : "bg-red-500/15 text-red-700"
+                            }`}
+                          >
+                            {item.status === "success"
+                              ? "Fetched"
+                              : item.status === "partial"
+                              ? "Partial"
+                              : "Needs Manual Info"}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setBulkItems((prev) =>
+                              prev.filter((r) => r.id !== item.id)
+                            )
+                          }
+                          title="Remove item"
+                          className="p-1.5 text-[var(--muted)] hover:text-red-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                        {/* Thumbnail + Image URL */}
+                        <div className="flex items-start gap-3 sm:col-span-4">
+                          <div className="h-20 w-16 shrink-0 overflow-hidden rounded-xl border border-[var(--border)] bg-black/5">
+                            {item.image_url ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={item.image_url}
+                                alt={item.title || "Preview"}
+                                referrerPolicy="no-referrer"
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center text-[10px] text-[var(--muted)]">
+                                No Img
+                              </div>
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                              Image URL *
+                            </label>
+                            <input
+                              type="url"
+                              value={item.image_url}
+                              onChange={(e) =>
+                                updateItem({ image_url: e.target.value })
+                              }
+                              placeholder="https://..."
+                              className={`min-h-[40px] w-full rounded-xl border bg-white px-2.5 font-mono text-[11px] text-[var(--fg)] ${
+                                missingImg
+                                  ? "border-amber-500 ring-1 ring-amber-400/50"
+                                  : "border-[var(--border)]"
+                              }`}
+                            />
+                          </div>
+                        </div>
+
+                        {/* Title + Prices */}
+                        <div className="grid grid-cols-1 gap-2.5 sm:col-span-8 sm:grid-cols-12">
+                          <div className="sm:col-span-6">
+                            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                              Title *
+                            </label>
+                            <input
+                              type="text"
+                              value={item.title}
+                              onChange={(e) => updateItem({ title: e.target.value })}
+                              placeholder="Product title"
+                              className={`min-h-[40px] w-full rounded-xl border bg-white px-3 text-xs text-[var(--fg)] ${
+                                missingTitle
+                                  ? "border-amber-500 ring-1 ring-amber-400/50"
+                                  : "border-[var(--border)]"
+                              }`}
+                            />
+                          </div>
+                          <div className="sm:col-span-3">
+                            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                              Price (₹) *
+                            </label>
+                            <input
+                              type="number"
+                              value={item.discounted_price}
+                              onChange={(e) =>
+                                updateItem({ discounted_price: e.target.value })
+                              }
+                              placeholder="999"
+                              className={`min-h-[40px] w-full rounded-xl border bg-white px-3 text-xs text-[var(--fg)] ${
+                                missingPrice
+                                  ? "border-amber-500 ring-1 ring-amber-400/50"
+                                  : "border-[var(--border)]"
+                              }`}
+                            />
+                          </div>
+                          <div className="sm:col-span-3">
+                            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                              Original (₹)
+                            </label>
+                            <input
+                              type="number"
+                              value={item.original_price}
+                              onChange={(e) =>
+                                updateItem({ original_price: e.target.value })
+                              }
+                              placeholder="1999"
+                              className="min-h-[40px] w-full rounded-xl border border-[var(--border)] bg-white px-3 text-xs text-[var(--fg)]"
+                            />
+                          </div>
+
+                          <div className="sm:col-span-3">
+                            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                              Platform
+                            </label>
+                            <select
+                              value={item.platform}
+                              onChange={(e) =>
+                                updateItem({
+                                  platform: e.target.value as AffiliatePlatform,
+                                })
+                              }
+                              className="min-h-[40px] w-full rounded-xl border border-[var(--border)] bg-white px-2.5 text-xs text-[var(--fg)]"
+                            >
+                              <option value="myntra">Myntra</option>
+                              <option value="meesho">Meesho</option>
+                            </select>
+                          </div>
+                          <div className="sm:col-span-3">
+                            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                              Category
+                            </label>
+                            <select
+                              value={item.category}
+                              onChange={(e) =>
+                                updateItem({ category: e.target.value })
+                              }
+                              className="min-h-[40px] w-full rounded-xl border border-[var(--border)] bg-white px-2.5 text-xs text-[var(--fg)]"
+                            >
+                              {CATEGORY_OPTIONS.map((c) => (
+                                <option key={c} value={c}>
+                                  {c}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="sm:col-span-3">
+                            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                              Sale Tag
+                            </label>
+                            <input
+                              type="text"
+                              value={item.sale_tag}
+                              onChange={(e) =>
+                                updateItem({ sale_tag: e.target.value })
+                              }
+                              placeholder="Optional"
+                              className="min-h-[40px] w-full rounded-xl border border-[var(--border)] bg-white px-2.5 text-xs text-[var(--fg)]"
+                            />
+                          </div>
+                          <div className="sm:col-span-3">
+                            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                              Affiliate URL
+                            </label>
+                            <input
+                              type="text"
+                              readOnly
+                              value={item.wishlink_url}
+                              className="min-h-[40px] w-full rounded-xl border border-[var(--border)] bg-black/5 px-2.5 font-mono text-[10px] text-[var(--muted)]"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+        </div>
+      )}
+
+      {/* TAB 04: LIVE SALES */}
       {activeTab === "live_sales" && (
         <div className="space-y-8">
           <form
@@ -2861,6 +3352,7 @@ export default function AdminVaultPage() {
           [
             { id: "analytics", label: "Analytics", icon: BarChart3 },
             { id: "products", label: "Products", icon: Package },
+            { id: "bulk_import", label: "Bulk", icon: Layers },
             { id: "live_sales", label: "Sales", icon: Flame },
             { id: "hangings", label: "Hangings", icon: Star },
             { id: "settings", label: "Settings", icon: Settings },
