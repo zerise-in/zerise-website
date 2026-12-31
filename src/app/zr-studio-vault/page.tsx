@@ -69,14 +69,30 @@ interface ProfileRow {
 
 interface BulkDraftItem {
   id: string;
+  product_code: string;
   wishlink_url: string;
   platform: AffiliatePlatform;
   title: string;
-  image_url: string;
+  caption: string;
+  description: string;
+  category: string;
+  sub_category: string;
+  gender: string;
+  fit_type: string;
+  occasion: string;
+  fabric: string;
+  color_tag: string;
+  care_instructions: string;
+  shipping_note: string;
+  highlights_text: string;
   discounted_price: string;
   original_price: string;
-  category: string;
-  sale_tag: string;
+  image_urls_text: string;
+  sizes: string[];
+  is_featured: boolean;
+  is_new_drop: boolean;
+  tryon_enabled: boolean;
+  is_active: boolean;
   status: "success" | "partial" | "blocked";
 }
 
@@ -142,6 +158,7 @@ export default function AdminVaultPage() {
   const [highlightsText, setHighlightsText] = useState("");
   const [originalPrice, setOriginalPrice] = useState("");
   const [discountedPrice, setDiscountedPrice] = useState("");
+  const [directProductUrl, setDirectProductUrl] = useState("");
   const [affiliateUrl, setAffiliateUrl] = useState("");
   const [sizes, setSizes] = useState<string[]>(["S", "M", "L", "XL"]);
   const [isFeatured, setIsFeatured] = useState(false);
@@ -348,14 +365,15 @@ export default function AdminVaultPage() {
   };
 
   const handleExtractFromUrl = async () => {
-    if (!affiliateUrl.trim()) return;
+    const target = directProductUrl.trim() || affiliateUrl.trim();
+    if (!target) return;
     setExtracting(true);
     setExtractMsg(null);
     try {
       const res = await fetch("/api/extract-product", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: affiliateUrl.trim() }),
+        body: JSON.stringify({ url: target }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -490,6 +508,7 @@ export default function AdminVaultPage() {
     setHighlightsText("");
     setOriginalPrice("");
     setDiscountedPrice("");
+    setDirectProductUrl("");
     setAffiliateUrl("");
     setSizes(["S", "M", "L", "XL"]);
     setIsFeatured(false);
@@ -913,25 +932,72 @@ export default function AdminVaultPage() {
         const fetched = (data.items || []) as Array<{
           wishlink_url: string;
           affiliate_url: string;
-          platform: "myntra" | "meesho" | "other";
+          platform: "myntra" | "meesho" | null;
           title: string;
+          caption: string;
+          description: string;
+          category: string;
+          sub_category: string;
+          gender: string;
+          color_tag: string;
+          fit_type: string;
+          occasion: string;
+          fabric: string;
+          care_instructions: string;
+          shipping_note: string;
+          highlights: string[];
+          image_urls: string[];
           image_url: string;
           discounted_price: number | null;
           original_price: number | null;
           status: "success" | "partial" | "blocked";
         }>;
 
+        let maxNum = 0;
+        for (const p of products) {
+          const m = p.product_code.match(/^ZR-(\d+)$/i);
+          if (m) {
+            const n = parseInt(m[1], 10);
+            if (n > maxNum) maxNum = n;
+          }
+        }
+
         fetched.forEach((it, idx) => {
+          const code = `ZR-${String(maxNum + collected.length + 1).padStart(3, "0")}`;
+          const imgs =
+            Array.isArray(it.image_urls) && it.image_urls.length > 0
+              ? it.image_urls
+              : it.image_url
+              ? [it.image_url]
+              : [];
           collected.push({
             id: `${Date.now()}-${i + idx}`,
+            product_code: code,
             wishlink_url: it.affiliate_url || it.wishlink_url,
             platform: it.platform === "meesho" ? "meesho" : "myntra",
             title: it.title || "",
-            image_url: it.image_url || "",
+            caption: it.caption || "",
+            description: it.description || "",
+            category: it.category || bulkDefaultCategory,
+            sub_category: bulkDefaultSaleTag.trim() || it.sub_category || "",
+            gender: it.gender || "Unisex",
+            fit_type: it.fit_type || "Regular",
+            occasion: it.occasion || "Casual",
+            fabric: it.fabric || "",
+            color_tag: it.color_tag || "",
+            care_instructions: it.care_instructions || "",
+            shipping_note: it.shipping_note || "",
+            highlights_text: Array.isArray(it.highlights)
+              ? it.highlights.join("\n")
+              : "",
             discounted_price: it.discounted_price ? String(it.discounted_price) : "",
             original_price: it.original_price ? String(it.original_price) : "",
-            category: bulkDefaultCategory,
-            sale_tag: bulkDefaultSaleTag.trim(),
+            image_urls_text: imgs.join("\n"),
+            sizes: ["S", "M", "L", "XL"],
+            is_featured: false,
+            is_new_drop: true,
+            tryon_enabled: true,
+            is_active: bulkDefaultActive,
             status: it.status,
           });
         });
@@ -948,19 +1014,72 @@ export default function AdminVaultPage() {
     }
   };
 
+  const handleBulkUploadImages = async (
+    itemId: string,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    setBulkMsg(`Uploading ${files.length} image(s)...`);
+    const uploaded: string[] = [];
+    try {
+      for (const file of files) {
+        const compressedBlob = await compressProductImage(file, 1200, 1500);
+        const formData = new FormData();
+        formData.append("file", compressedBlob, "bulk-product.webp");
+        const res = await fetch("/api/upload-product-image", {
+          method: "POST",
+          body: formData,
+        });
+        const data = await res.json();
+        if (res.ok && data.url) {
+          uploaded.push(data.url);
+        }
+      }
+      if (uploaded.length > 0) {
+        setBulkItems((prev) =>
+          prev.map((row) =>
+            row.id === itemId
+              ? {
+                  ...row,
+                  image_urls_text: [row.image_urls_text.trim(), ...uploaded]
+                    .filter(Boolean)
+                    .join("\n"),
+                }
+              : row
+          )
+        );
+        setBulkMsg(`Uploaded ${uploaded.length} image(s).`);
+      } else {
+        setBulkMsg("Image upload failed.");
+      }
+    } catch {
+      setBulkMsg("Image upload failed.");
+    } finally {
+      e.target.value = "";
+    }
+  };
+
   const handleBulkImportSave = async () => {
     if (bulkItems.length === 0) return;
+
+    const getImgs = (txt: string) =>
+      txt
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => /^https?:\/\//i.test(l));
 
     const invalid = bulkItems.find(
       (it) =>
         !it.title.trim() ||
         !(parseInt(it.discounted_price, 10) > 0) ||
-        !it.image_url.trim() ||
+        getImgs(it.image_urls_text).length === 0 ||
         !it.wishlink_url.trim()
     );
     if (invalid) {
       setBulkMsg(
-        "Every row needs a Title, Discounted Price, Image URL, and Affiliate URL before importing."
+        "Every row needs a Title, Discounted Price, at least 1 Image URL, and Affiliate URL before importing."
       );
       return;
     }
@@ -969,37 +1088,42 @@ export default function AdminVaultPage() {
     setBulkMsg(null);
 
     try {
-      let maxNum = 0;
-      for (const p of products) {
-        const m = p.product_code.match(/^ZR-(\d+)$/i);
-        if (m) {
-          const n = parseInt(m[1], 10);
-          if (n > maxNum) maxNum = n;
-        }
-      }
-
-      const payloads = bulkItems.map((it, idx) => {
+      const payloads = bulkItems.map((it) => {
         const disc = parseInt(it.discounted_price, 10) || 0;
         const origRaw = parseInt(it.original_price, 10) || 0;
         const orig = origRaw >= disc ? origRaw : disc;
-        const code = `ZR-${String(maxNum + idx + 1).padStart(3, "0")}`;
+        const imgs = getImgs(it.image_urls_text);
+        const highlights = it.highlights_text
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean);
 
         return {
-          product_code: code,
+          product_code: it.product_code.trim().toUpperCase(),
           product_type: "affiliate" as const,
           platform: it.platform,
           title: it.title.trim(),
+          caption: it.caption.trim() || null,
+          description: it.description.trim() || null,
           category: it.category || bulkDefaultCategory,
-          sub_category: it.sale_tag.trim() || null,
-          gender: "Unisex",
+          sub_category: it.sub_category.trim() || null,
+          gender: it.gender || "Unisex",
+          fit_type: it.fit_type || "Regular",
+          occasion: it.occasion || "Casual",
+          fabric: it.fabric.trim() || null,
+          color_tag: it.color_tag.trim() || null,
+          care_instructions: it.care_instructions.trim() || null,
+          shipping_note: it.shipping_note.trim() || null,
+          highlights,
           original_price: orig,
           discounted_price: disc,
-          image_urls: [it.image_url.trim()],
-          sizes: ["S", "M", "L", "XL"],
+          image_urls: imgs,
+          sizes: it.sizes.length > 0 ? it.sizes : ["S", "M", "L", "XL"],
           affiliate_url: it.wishlink_url.trim(),
-          is_new_drop: true,
-          tryon_enabled: true,
-          is_active: bulkDefaultActive,
+          is_featured: it.is_featured,
+          is_new_drop: it.is_new_drop,
+          tryon_enabled: it.tryon_enabled,
+          is_active: it.is_active,
         };
       });
 
@@ -1752,32 +1876,51 @@ export default function AdminVaultPage() {
                     </div>
                   </div>
 
-                  <div className="md:col-span-2">
-                    <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
-                      Affiliate Product URL (Auto-Extracts Images)
-                    </label>
-                    <div className="flex flex-col gap-2 sm:flex-row">
-                      <div className="flex min-h-[44px] flex-1 items-center rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3">
-                        <Link2 className="h-4 w-4 text-[var(--muted)]" />
+                  <div className="md:col-span-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                        Direct Product URL (Myntra / Meesho — Auto-Extract)
+                      </label>
+                      <div className="flex flex-col gap-2 sm:flex-row">
+                        <div className="flex min-h-[44px] flex-1 items-center rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3">
+                          <Link2 className="h-4 w-4 text-[var(--muted)]" />
+                          <input
+                            type="url"
+                            value={directProductUrl}
+                            onChange={(e) => setDirectProductUrl(e.target.value)}
+                            placeholder="https://www.myntra.com/..."
+                            className="w-full bg-transparent px-2.5 text-sm text-[var(--fg)] focus:outline-none"
+                          />
+                        </div>
+                        <TactileButton
+                          type="button"
+                          disabled={extracting}
+                          onClick={handleExtractFromUrl}
+                          className="min-h-[44px] rounded-full border border-[#D4AF37] px-5 text-xs font-semibold uppercase tracking-[0.16em] text-[#D4AF37]"
+                        >
+                          {extracting ? "Extracting..." : "Extract Details"}
+                        </TactileButton>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                        Wishlink Affiliate URL (Saved on Product)
+                      </label>
+                      <div className="flex min-h-[44px] items-center rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3">
+                        <Link2 className="h-4 w-4 text-[#D4AF37]" />
                         <input
                           type="url"
                           value={affiliateUrl}
                           onChange={(e) => setAffiliateUrl(e.target.value)}
-                          placeholder="https://www.myntra.com/..."
+                          placeholder="https://wishlink.com/..."
                           className="w-full bg-transparent px-2.5 text-sm text-[var(--fg)] focus:outline-none"
                         />
                       </div>
-                      <TactileButton
-                        type="button"
-                        disabled={extracting}
-                        onClick={handleExtractFromUrl}
-                        className="min-h-[44px] rounded-full border border-[#D4AF37] px-5 text-xs font-semibold uppercase tracking-[0.16em] text-[#D4AF37]"
-                      >
-                        {extracting ? "Extracting..." : "Extract Images"}
-                      </TactileButton>
                     </div>
+
                     {extractMsg && (
-                      <p className="mt-1 text-xs text-[var(--muted)]">
+                      <p className="text-xs text-[var(--muted)] sm:col-span-2">
                         {extractMsg}
                       </p>
                     )}
@@ -2563,19 +2706,23 @@ export default function AdminVaultPage() {
                       )
                     );
                   };
+                  const firstImg = item.image_urls_text
+                    .split(/\r?\n/)
+                    .map((l) => l.trim())
+                    .find((l) => /^https?:\/\//i.test(l));
                   const missingTitle = !item.title.trim();
                   const missingPrice = !(parseInt(item.discounted_price, 10) > 0);
-                  const missingImg = !item.image_url.trim();
+                  const missingImg = !firstImg;
 
                   return (
                     <div
                       key={item.id}
-                      className="rounded-2xl border border-[var(--border)] bg-white/70 p-4"
+                      className="rounded-2xl border border-[var(--border)] bg-white/75 p-4"
                     >
                       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           <span className="font-mono text-xs font-semibold text-[#D4AF37]">
-                            #{idx + 1}
+                            #{idx + 1} • {item.product_code}
                           </span>
                           <span
                             className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
@@ -2607,47 +2754,70 @@ export default function AdminVaultPage() {
                         </button>
                       </div>
 
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-                        {/* Thumbnail + Image URL */}
-                        <div className="flex items-start gap-3 sm:col-span-4">
-                          <div className="h-20 w-16 shrink-0 overflow-hidden rounded-xl border border-[var(--border)] bg-black/5">
-                            {item.image_url ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={item.image_url}
-                                alt={item.title || "Preview"}
-                                referrerPolicy="no-referrer"
-                                className="h-full w-full object-cover"
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+                        {/* Images + Upload */}
+                        <div className="space-y-2 sm:col-span-4">
+                          <div className="flex items-start gap-3">
+                            <div className="h-24 w-20 shrink-0 overflow-hidden rounded-xl border border-[var(--border)] bg-black/5">
+                              {firstImg ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={firstImg}
+                                  alt={item.title || "Preview"}
+                                  referrerPolicy="no-referrer"
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                <div className="flex h-full w-full items-center justify-center text-[10px] text-[var(--muted)]">
+                                  No Img
+                                </div>
+                              )}
+                            </div>
+                            <div className="min-w-0 flex-1 space-y-2">
+                              <label className="flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#D4AF37]/70 bg-[#D4AF37]/10 px-2.5 text-[11px] font-semibold text-[var(--fg)] hover:bg-[#D4AF37]/20">
+                                <Upload className="h-3.5 w-3.5 text-[#D4AF37]" />
+                                <span>Upload Images</span>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  multiple
+                                  onChange={(e) => handleBulkUploadImages(item.id, e)}
+                                  className="hidden"
+                                />
+                              </label>
+                              <textarea
+                                rows={2}
+                                value={item.image_urls_text}
+                                onChange={(e) =>
+                                  updateItem({ image_urls_text: e.target.value })
+                                }
+                                placeholder="Image URLs (1 per line)"
+                                className={`w-full rounded-xl border bg-white p-2 font-mono text-[10px] text-[var(--fg)] ${
+                                  missingImg
+                                    ? "border-amber-500 ring-1 ring-amber-400/50"
+                                    : "border-[var(--border)]"
+                                }`}
                               />
-                            ) : (
-                              <div className="flex h-full w-full items-center justify-center text-[10px] text-[var(--muted)]">
-                                No Img
-                              </div>
-                            )}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
-                              Image URL *
-                            </label>
-                            <input
-                              type="url"
-                              value={item.image_url}
-                              onChange={(e) =>
-                                updateItem({ image_url: e.target.value })
-                              }
-                              placeholder="https://..."
-                              className={`min-h-[40px] w-full rounded-xl border bg-white px-2.5 font-mono text-[11px] text-[var(--fg)] ${
-                                missingImg
-                                  ? "border-amber-500 ring-1 ring-amber-400/50"
-                                  : "border-[var(--border)]"
-                              }`}
-                            />
+                            </div>
                           </div>
                         </div>
 
-                        {/* Title + Prices */}
+                        {/* Core + Full Product Fields */}
                         <div className="grid grid-cols-1 gap-2.5 sm:col-span-8 sm:grid-cols-12">
-                          <div className="sm:col-span-6">
+                          <div className="sm:col-span-3">
+                            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                              Code
+                            </label>
+                            <input
+                              type="text"
+                              value={item.product_code}
+                              onChange={(e) =>
+                                updateItem({ product_code: e.target.value })
+                              }
+                              className="min-h-[38px] w-full rounded-xl border border-[var(--border)] bg-white px-2.5 font-mono text-xs text-[var(--fg)]"
+                            />
+                          </div>
+                          <div className="sm:col-span-5">
                             <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
                               Title *
                             </label>
@@ -2656,14 +2826,14 @@ export default function AdminVaultPage() {
                               value={item.title}
                               onChange={(e) => updateItem({ title: e.target.value })}
                               placeholder="Product title"
-                              className={`min-h-[40px] w-full rounded-xl border bg-white px-3 text-xs text-[var(--fg)] ${
+                              className={`min-h-[38px] w-full rounded-xl border bg-white px-3 text-xs text-[var(--fg)] ${
                                 missingTitle
                                   ? "border-amber-500 ring-1 ring-amber-400/50"
                                   : "border-[var(--border)]"
                               }`}
                             />
                           </div>
-                          <div className="sm:col-span-3">
+                          <div className="sm:col-span-2">
                             <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
                               Price (₹) *
                             </label>
@@ -2674,16 +2844,16 @@ export default function AdminVaultPage() {
                                 updateItem({ discounted_price: e.target.value })
                               }
                               placeholder="999"
-                              className={`min-h-[40px] w-full rounded-xl border bg-white px-3 text-xs text-[var(--fg)] ${
+                              className={`min-h-[38px] w-full rounded-xl border bg-white px-2.5 text-xs text-[var(--fg)] ${
                                 missingPrice
                                   ? "border-amber-500 ring-1 ring-amber-400/50"
                                   : "border-[var(--border)]"
                               }`}
                             />
                           </div>
-                          <div className="sm:col-span-3">
+                          <div className="sm:col-span-2">
                             <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
-                              Original (₹)
+                              Actual (₹)
                             </label>
                             <input
                               type="number"
@@ -2692,7 +2862,7 @@ export default function AdminVaultPage() {
                                 updateItem({ original_price: e.target.value })
                               }
                               placeholder="1999"
-                              className="min-h-[40px] w-full rounded-xl border border-[var(--border)] bg-white px-3 text-xs text-[var(--fg)]"
+                              className="min-h-[38px] w-full rounded-xl border border-[var(--border)] bg-white px-2.5 text-xs text-[var(--fg)]"
                             />
                           </div>
 
@@ -2707,7 +2877,7 @@ export default function AdminVaultPage() {
                                   platform: e.target.value as AffiliatePlatform,
                                 })
                               }
-                              className="min-h-[40px] w-full rounded-xl border border-[var(--border)] bg-white px-2.5 text-xs text-[var(--fg)]"
+                              className="min-h-[38px] w-full rounded-xl border border-[var(--border)] bg-white px-2 text-xs text-[var(--fg)]"
                             >
                               <option value="myntra">Myntra</option>
                               <option value="meesho">Meesho</option>
@@ -2722,7 +2892,7 @@ export default function AdminVaultPage() {
                               onChange={(e) =>
                                 updateItem({ category: e.target.value })
                               }
-                              className="min-h-[40px] w-full rounded-xl border border-[var(--border)] bg-white px-2.5 text-xs text-[var(--fg)]"
+                              className="min-h-[38px] w-full rounded-xl border border-[var(--border)] bg-white px-2 text-xs text-[var(--fg)]"
                             >
                               {CATEGORY_OPTIONS.map((c) => (
                                 <option key={c} value={c}>
@@ -2733,28 +2903,250 @@ export default function AdminVaultPage() {
                           </div>
                           <div className="sm:col-span-3">
                             <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
-                              Sale Tag
+                              Sub-Category / Tag
                             </label>
                             <input
                               type="text"
-                              value={item.sale_tag}
+                              value={item.sub_category}
                               onChange={(e) =>
-                                updateItem({ sale_tag: e.target.value })
+                                updateItem({ sub_category: e.target.value })
                               }
                               placeholder="Optional"
-                              className="min-h-[40px] w-full rounded-xl border border-[var(--border)] bg-white px-2.5 text-xs text-[var(--fg)]"
+                              className="min-h-[38px] w-full rounded-xl border border-[var(--border)] bg-white px-2.5 text-xs text-[var(--fg)]"
                             />
                           </div>
                           <div className="sm:col-span-3">
                             <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
-                              Affiliate URL
+                              Gender
+                            </label>
+                            <select
+                              value={item.gender}
+                              onChange={(e) =>
+                                updateItem({ gender: e.target.value })
+                              }
+                              className="min-h-[38px] w-full rounded-xl border border-[var(--border)] bg-white px-2 text-xs text-[var(--fg)]"
+                            >
+                              {GENDER_OPTIONS.map((g) => (
+                                <option key={g} value={g}>
+                                  {g}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div className="sm:col-span-3">
+                            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                              Fit Type
+                            </label>
+                            <select
+                              value={item.fit_type}
+                              onChange={(e) =>
+                                updateItem({ fit_type: e.target.value })
+                              }
+                              className="min-h-[38px] w-full rounded-xl border border-[var(--border)] bg-white px-2 text-xs text-[var(--fg)]"
+                            >
+                              {FIT_OPTIONS.map((f) => (
+                                <option key={f} value={f}>
+                                  {f}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="sm:col-span-3">
+                            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                              Occasion
+                            </label>
+                            <select
+                              value={item.occasion}
+                              onChange={(e) =>
+                                updateItem({ occasion: e.target.value })
+                              }
+                              className="min-h-[38px] w-full rounded-xl border border-[var(--border)] bg-white px-2 text-xs text-[var(--fg)]"
+                            >
+                              {OCCASION_OPTIONS.map((o) => (
+                                <option key={o} value={o}>
+                                  {o}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="sm:col-span-3">
+                            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                              Fabric
+                            </label>
+                            <input
+                              type="text"
+                              value={item.fabric}
+                              onChange={(e) =>
+                                updateItem({ fabric: e.target.value })
+                              }
+                              placeholder="100% Cotton"
+                              className="min-h-[38px] w-full rounded-xl border border-[var(--border)] bg-white px-2.5 text-xs text-[var(--fg)]"
+                            />
+                          </div>
+                          <div className="sm:col-span-3">
+                            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                              Color
+                            </label>
+                            <input
+                              type="text"
+                              value={item.color_tag}
+                              onChange={(e) =>
+                                updateItem({ color_tag: e.target.value })
+                              }
+                              placeholder="Black"
+                              className="min-h-[38px] w-full rounded-xl border border-[var(--border)] bg-white px-2.5 text-xs text-[var(--fg)]"
+                            />
+                          </div>
+
+                          <div className="sm:col-span-6">
+                            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                              Caption
+                            </label>
+                            <input
+                              type="text"
+                              value={item.caption}
+                              onChange={(e) =>
+                                updateItem({ caption: e.target.value })
+                              }
+                              className="min-h-[38px] w-full rounded-xl border border-[var(--border)] bg-white px-2.5 text-xs text-[var(--fg)]"
+                            />
+                          </div>
+                          <div className="sm:col-span-6">
+                            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                              Wishlink Affiliate URL (Locked)
                             </label>
                             <input
                               type="text"
                               readOnly
                               value={item.wishlink_url}
-                              className="min-h-[40px] w-full rounded-xl border border-[var(--border)] bg-black/5 px-2.5 font-mono text-[10px] text-[var(--muted)]"
+                              className="min-h-[38px] w-full rounded-xl border border-[var(--border)] bg-black/5 px-2.5 font-mono text-[10px] text-[var(--muted)]"
                             />
+                          </div>
+
+                          <div className="sm:col-span-6">
+                            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                              Care Instructions
+                            </label>
+                            <input
+                              type="text"
+                              value={item.care_instructions}
+                              onChange={(e) =>
+                                updateItem({ care_instructions: e.target.value })
+                              }
+                              className="min-h-[38px] w-full rounded-xl border border-[var(--border)] bg-white px-2.5 text-xs text-[var(--fg)]"
+                            />
+                          </div>
+                          <div className="sm:col-span-6">
+                            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                              Shipping Note
+                            </label>
+                            <input
+                              type="text"
+                              value={item.shipping_note}
+                              onChange={(e) =>
+                                updateItem({ shipping_note: e.target.value })
+                              }
+                              className="min-h-[38px] w-full rounded-xl border border-[var(--border)] bg-white px-2.5 text-xs text-[var(--fg)]"
+                            />
+                          </div>
+
+                          <div className="sm:col-span-6">
+                            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                              Description
+                            </label>
+                            <textarea
+                              rows={2}
+                              value={item.description}
+                              onChange={(e) =>
+                                updateItem({ description: e.target.value })
+                              }
+                              className="w-full rounded-xl border border-[var(--border)] bg-white p-2 text-xs text-[var(--fg)]"
+                            />
+                          </div>
+                          <div className="sm:col-span-6">
+                            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                              Highlights (1 per line)
+                            </label>
+                            <textarea
+                              rows={2}
+                              value={item.highlights_text}
+                              onChange={(e) =>
+                                updateItem({ highlights_text: e.target.value })
+                              }
+                              className="w-full rounded-xl border border-[var(--border)] bg-white p-2 text-xs text-[var(--fg)]"
+                            />
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5 sm:col-span-12">
+                            <span className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                              Sizes:
+                            </span>
+                            {ALL_SIZES.map((sz) => {
+                              const active = item.sizes.includes(sz);
+                              return (
+                                <button
+                                  key={sz}
+                                  type="button"
+                                  onClick={() =>
+                                    updateItem({
+                                      sizes: active
+                                        ? item.sizes.filter((s) => s !== sz)
+                                        : [...item.sizes, sz],
+                                    })
+                                  }
+                                  className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${
+                                    active
+                                      ? "bg-[var(--fg)] text-[var(--bg)]"
+                                      : "border border-[var(--border)] text-[var(--muted)]"
+                                  }`}
+                                >
+                                  {sz}
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          <div className="flex flex-wrap gap-3 pt-1 sm:col-span-12">
+                            {(
+                              [
+                                {
+                                  label: "Fire Icon",
+                                  val: item.is_featured,
+                                  key: "is_featured",
+                                },
+                                {
+                                  label: "New Arrival",
+                                  val: item.is_new_drop,
+                                  key: "is_new_drop",
+                                },
+                                {
+                                  label: "Try-On Enabled",
+                                  val: item.tryon_enabled,
+                                  key: "tryon_enabled",
+                                },
+                                {
+                                  label: "Active",
+                                  val: item.is_active,
+                                  key: "is_active",
+                                },
+                              ] as const
+                            ).map((t) => (
+                              <label
+                                key={t.key}
+                                className="flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--fg)]"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={t.val}
+                                  onChange={(e) =>
+                                    updateItem({ [t.key]: e.target.checked })
+                                  }
+                                  className="h-3.5 w-3.5 accent-[#D4AF37]"
+                                />
+                                <span>{t.label}</span>
+                              </label>
+                            ))}
                           </div>
                         </div>
                       </div>
