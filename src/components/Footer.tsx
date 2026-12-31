@@ -18,7 +18,7 @@ export function Footer() {
           </Link>
           <span aria-hidden="true">•</span>
           <Link
-            href="/privacy#terms"
+            href="/terms"
             className="transition-colors hover:text-[var(--fg)]"
           >
             Terms

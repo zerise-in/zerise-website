@@ -230,7 +230,7 @@ export default function AccountPage() {
           <ZeriseLogo height={22} forceTheme="light" className="translate-y-[3px]" />
         </h1>
         <p className="mt-2 text-xs leading-relaxed text-[var(--muted)]">
-          Unlock 10 daily Virtual Try-On credits, claim +5 bonus credits with a friend&rsquo;s referral code, and view your verified privacy receipts.
+          Sign in to discover curated finds and new brand drops, unlock 10 daily Wear It Out credits, and earn +5 bonus credits with friend referrals.
         </p>
 
         <div className="liquid-glass-card mt-7 rounded-3xl p-6">

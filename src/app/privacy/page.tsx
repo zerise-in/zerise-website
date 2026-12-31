@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { CheckCircle2, Search, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { CheckCircle2, FileText, Lock, Search, ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { TactileButton } from "@/components/TactileButton";
 
@@ -51,10 +52,10 @@ export default function PrivacyPage() {
       <div className="mx-auto max-w-3xl space-y-6">
         <div>
           <h1 className="text-3xl font-light tracking-tight text-[var(--fg)] sm:text-4xl">
-            Privacy Guarantee
+            Privacy Policy &amp; Guarantee
           </h1>
           <p className="mt-2.5 text-sm leading-relaxed text-[var(--muted)]">
-            Every photo uploaded to Zérise&rsquo;s Wear It Out studio is processed strictly in temporary memory and permanently purged within 60 seconds.
+            Your trust matters. Below is how Zérise (zerise.in) handles account information, browsing &amp; outbound shopping clicks, and our zero-retention Wear It Out photo guarantee.
           </p>
         </div>
 
@@ -62,20 +63,20 @@ export default function PrivacyPage() {
         <section className="liquid-glass-card rounded-3xl p-6">
           <div className="flex items-center gap-2.5 text-sm font-medium text-[var(--fg)]">
             <ShieldCheck className="h-4 w-4 text-[#D4AF37]" />
-            <span>How Our 60-Second Auto-Delete Works</span>
+            <span>Wear It Out: 60-Second Auto-Delete Guarantee</span>
           </div>
           <ul className="mt-4 space-y-3 text-xs leading-relaxed text-[var(--muted)]">
             <li>
               <strong className="text-[var(--fg)]">1. Client-Side Preparation:</strong>{" "}
-              Your photo is prepared in your browser before leaving your device.
+              Your photo is resized and prepared in your browser before leaving your device.
             </li>
             <li>
-              <strong className="text-[var(--fg)]">2. Zero Disk / Bucket Storage:</strong>{" "}
-              User photos are never written to Supabase Storage or any permanent cloud bucket.
+              <strong className="text-[var(--fg)]">2. Zero Disk or Cloud Bucket Storage:</strong>{" "}
+              User try-on photos are processed strictly in temporary memory and are never written to Supabase Storage or any permanent image archive.
             </li>
             <li>
               <strong className="text-[var(--fg)]">3. Verified Deletion Receipt:</strong>{" "}
-              Immediately after rendering your look, the temporary buffer is wiped and an audit ID (e.g.{" "}
+              Immediately after generating your preview, the temporary buffer is wiped and an audit receipt ID (e.g.{" "}
               <code className="font-mono text-[var(--fg)]">ZR-DEL-849201</code>) is issued with{" "}
               <strong className="text-[var(--fg)]">0 bytes retained</strong>.
             </li>
@@ -149,23 +150,69 @@ export default function PrivacyPage() {
           )}
         </section>
 
-        {/* Terms Section */}
+        {/* Full Website Privacy Policy */}
+        <section className="liquid-glass-card rounded-3xl p-6">
+          <div className="flex items-center gap-2.5 text-sm font-medium text-[var(--fg)]">
+            <Lock className="h-4 w-4 text-[#D4AF37]" />
+            <span>Website Data &amp; Privacy Policy</span>
+          </div>
+          <div className="mt-4 space-y-3 text-xs leading-relaxed text-[var(--muted)]">
+            <p>
+              <strong className="text-[var(--fg)]">1. Account &amp; Sign-In Data:</strong>{" "}
+              When you sign in via Google OAuth or Email OTP, we store only your email address, unique referral code, daily Wear It Out credit balance, and verified purchase/referral counts to power your account experience. We never sell or rent personal data to third parties.
+            </p>
+            <p>
+              <strong className="text-[var(--fg)]">2. Local Storage &amp; Essential Cookies:</strong>{" "}
+              We use essential browser cookies for authentication sessions and lightweight local storage keys (such as guest daily try-on counters and referral attribution codes). No invasive ad-tracking pixels are used.
+            </p>
+            <p>
+              <strong className="text-[var(--fg)]">3. Outbound Shopping &amp; Click Analytics:</strong>{" "}
+              When you tap Curated Picks, Live Fashion Sales, or Complete the Fit links, we record anonymous product/banner click counts to keep popular drops stocked and detect broken links. Once redirected to partner platforms (such as Myntra or Meesho via Wishlink), their respective privacy policies apply.
+            </p>
+            <p>
+              <strong className="text-[var(--fg)]">4. WhatsApp Direct Orders:</strong>{" "}
+              If you choose to order a Zérise brand product via WhatsApp, your order message and delivery details are handled directly through WhatsApp for order fulfillment and customer support.
+            </p>
+            <p>
+              <strong className="text-[var(--fg)]">5. Data Deletion &amp; Contact:</strong>{" "}
+              You may request deletion of your account profile or ask any privacy question anytime by emailing{" "}
+              <a
+                href="mailto:zerise.in@gmail.com"
+                className="font-medium text-[var(--fg)] underline underline-offset-4"
+              >
+                zerise.in@gmail.com
+              </a>
+              .
+            </p>
+          </div>
+        </section>
+
+        {/* Terms Summary & Link to Full Terms */}
         <section id="terms" className="liquid-glass-card scroll-mt-24 rounded-3xl p-6">
-          <h2 className="text-lg font-light tracking-tight text-[var(--fg)]">
-            Terms of Curation &amp; Studio Use
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 text-sm font-medium text-[var(--fg)]">
+              <FileText className="h-4 w-4 text-[#D4AF37]" />
+              <span>Terms of Service &amp; Purchasing Overview</span>
+            </div>
+            <Link
+              href="/terms"
+              className="text-xs font-semibold text-[#D4AF37] underline underline-offset-4"
+            >
+              Read Full Terms →
+            </Link>
+          </div>
           <div className="mt-3 space-y-3 text-xs leading-relaxed text-[var(--muted)]">
             <p>
-              <strong className="text-[var(--fg)]">Curated Picks:</strong>{" "}
-              Affiliate items link directly to Myntra or Meesho. Final pricing, shipping, and returns are governed by the respective merchant.
+              <strong className="text-[var(--fg)]">Curated Picks &amp; Affiliate Links:</strong>{" "}
+              Curated items redirect to third-party merchants (Myntra or Meesho). Final pricing, availability, payment processing, delivery, and returns are governed by the respective merchant.
             </p>
             <p>
-              <strong className="text-[var(--fg)]">Zérise Products:</strong>{" "}
-              Direct studio pieces are ordered via WhatsApp confirmation. Dispatch timelines and availability are confirmed directly in chat.
+              <strong className="text-[var(--fg)]">Direct Brand Drops:</strong>{" "}
+              Zérise studio items are ordered directly via WhatsApp confirmation, where sizing, stock, payment, and dispatch are confirmed before shipping.
             </p>
             <p>
-              <strong className="text-[var(--fg)]">Virtual Try-On:</strong>{" "}
-              AI-generated try-on previews are visual approximations for styling guidance. Daily usage limits reset at midnight IST.
+              <strong className="text-[var(--fg)]">AI Virtual Try-On Disclaimer:</strong>{" "}
+              Wear It Out previews are AI-generated visual approximations for styling inspiration only; actual garment color, fabric drape, and fit may vary slightly.
             </p>
           </div>
         </section>

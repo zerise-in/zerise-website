@@ -137,12 +137,10 @@ export function Storefront({ products, liveSales = [] }: StorefrontProps) {
 
         <Link
           href="/category/zerise-products"
+          aria-label="zérise collection"
           className="flex min-h-[60px] w-full items-center justify-center rounded-2xl border border-[#0A0A0A] bg-[#0A0A0A] px-3 py-3 text-center text-white shadow-xs transition-transform hover:border-[#D4AF37] active:scale-[0.97]"
         >
-          <span className="flex items-center justify-center gap-1.5 text-sm font-semibold tracking-wide text-white sm:text-base">
-            <ZeriseLogo height={15} forceTheme="dark" />
-            <span>Products</span>
-          </span>
+          <ZeriseLogo height={18} forceTheme="dark" />
         </Link>
       </section>
 
