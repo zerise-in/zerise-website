@@ -38,8 +38,10 @@ import { compressProductImage } from "@/lib/imageCompression";
 
 const ADMIN_EMAILS = ["shanmaxshaji@gmail.com", "zerise.in@gmail.com"];
 const ALL_SIZES = ["XS", "S", "M", "L", "XL", "XXL", "Free Size"];
-const CATEGORY_OPTIONS = CATEGORIES.filter((c) => c !== "All");
-const GENDER_OPTIONS = ["Men", "Women", "Unisex"];
+const CATEGORY_OPTIONS = CATEGORIES.filter(
+  (c) => c !== "All" && c !== "Men" && c !== "Women" && c !== "Kids"
+);
+const GENDER_OPTIONS = ["Men", "Women", "Kids", "Unisex"];
 const FIT_OPTIONS = ["Oversized", "Relaxed", "Boxy", "Regular", "Slim"];
 const OCCASION_OPTIONS = ["Casual", "Streetwear", "Festive", "Formal", "Party"];
 

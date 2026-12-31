@@ -18,7 +18,7 @@ type SortOption = "newest" | "price_asc" | "price_desc" | "discount";
 type SourceFilter = "all" | "affiliate" | "resell";
 
 const ALL_SIZES = ["XS", "S", "M", "L", "XL", "XXL", "Free Size"];
-const GENDERS = ["All", "Men", "Women", "Unisex"];
+const GENDERS = ["All", "Men", "Women", "Kids", "Unisex"];
 
 export function CategoryView({ slug, title, products }: CategoryViewProps) {
   const [sortBy, setSortBy] = useState<SortOption>("newest");

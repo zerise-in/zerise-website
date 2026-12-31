@@ -31,6 +31,12 @@ async function CategoryLoader({
         query = query.eq("product_type", "affiliate");
       } else if (decodedSlug === "zerise-products") {
         query = query.eq("product_type", "resell");
+      } else if (
+        decodedSlug === "men" ||
+        decodedSlug === "women" ||
+        decodedSlug === "kids"
+      ) {
+        query = query.ilike("gender", title);
       } else if (decodedSlug !== "all") {
         query = query.ilike("category", title);
       }

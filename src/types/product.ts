@@ -1,21 +1,42 @@
 export type ProductType = "affiliate" | "resell";
 export type AffiliatePlatform = "myntra" | "meesho";
 
+export const AUDIENCE_CATEGORIES = ["All", "Men", "Women", "Kids"] as const;
+
 export const CATEGORIES = [
   "All",
+  "Men",
+  "Women",
+  "Kids",
   "Shirts",
   "Kurtas",
+  "Co-ords",
   "Oversized Tees",
   "T-Shirts",
   "Cargos",
   "Trousers",
   "Jackets",
   "Hoodies",
-  "Co-ords",
   "Accessories",
 ] as const;
 
 export type CategoryLabel = (typeof CATEGORIES)[number];
+
+export const CATEGORY_IMAGES: Record<string, string> = {
+  all: "/categories/all.png",
+  men: "/categories/men.png",
+  women: "/categories/women.png",
+  kids: "/categories/kids.png",
+  shirts: "/categories/shirts.png",
+  kurtas: "/categories/kurtas.png",
+  "co-ords": "/categories/co-ords.png",
+  "oversized-tees": "/categories/oversized-tees.png",
+  "t-shirts": "/categories/t-shirts.png",
+  cargos: "/categories/cargos.png",
+  trousers: "/categories/trousers.png",
+  jackets: "/categories/jackets.png",
+  accessories: "/categories/accessories.png",
+};
 
 export function categoryToSlug(label: string): string {
   return label

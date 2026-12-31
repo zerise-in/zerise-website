@@ -3,7 +3,12 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Search, X } from "lucide-react";
-import { CATEGORIES, Product, categoryToSlug } from "@/types/product";
+import {
+  CATEGORIES,
+  CATEGORY_IMAGES,
+  Product,
+  categoryToSlug,
+} from "@/types/product";
 import { ProductCard } from "./ProductCard";
 import { TactileButton } from "./TactileButton";
 import { ZeriseLogo } from "./ZeriseLogo";
@@ -54,6 +59,12 @@ export function Storefront({ products }: StorefrontProps) {
     const map = new Map<string, number>();
     for (const p of products) {
       map.set(p.category, (map.get(p.category) || 0) + 1);
+      if (p.gender) {
+        const g = p.gender.trim();
+        if (g === "Men" || g === "Women" || g === "Kids") {
+          map.set(g, (map.get(g) || 0) + 1);
+        }
+      }
     }
     return map;
   }, [products]);
@@ -87,23 +98,39 @@ export function Storefront({ products }: StorefrontProps) {
         </div>
       </section>
 
-      {/* Horizontal Scrollable Category Pill Strip */}
+      {/* Horizontal Scrollable Cutout Category Pill Strip */}
       <section className="mb-6">
-        <div className="scrollbar-hide flex items-center gap-2 overflow-x-auto pb-1">
-          {CATEGORIES.map((cat) => (
-            <Link
-              key={cat}
-              href={`/category/${categoryToSlug(cat)}`}
-              className="shrink-0"
-            >
-              <TactileButton
-                type="button"
-                className="liquid-glass flex min-h-[44px] items-center rounded-full px-4 text-xs font-medium tracking-wide text-[var(--fg)] hover:border-[#D4AF37]"
+        <div className="scrollbar-hide flex items-end gap-3 overflow-x-auto pb-2 pt-4">
+          {CATEGORIES.map((cat) => {
+            const slug = categoryToSlug(cat);
+            const imgSrc = CATEGORY_IMAGES[slug];
+            return (
+              <Link
+                key={cat}
+                href={`/category/${slug}`}
+                className="group flex shrink-0 flex-col items-center gap-1.5"
               >
-                {cat}
-              </TactileButton>
-            </Link>
-          ))}
+                <div className="liquid-glass relative flex h-[52px] w-[86px] items-end justify-center overflow-visible rounded-full transition-transform duration-150 group-hover:border-[#D4AF37] group-active:scale-[0.95]">
+                  {imgSrc ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={imgSrc}
+                      alt={cat}
+                      loading="eager"
+                      className="pointer-events-none -mt-4 h-[64px] w-[72px] object-contain object-bottom drop-shadow-[0_4px_8px_rgba(0,0,0,0.12)]"
+                    />
+                  ) : (
+                    <span className="pb-3.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--fg)]">
+                      {cat.slice(0, 2)}
+                    </span>
+                  )}
+                </div>
+                <span className="whitespace-nowrap text-[11px] font-medium tracking-wide text-[var(--fg)]">
+                  {cat}
+                </span>
+              </Link>
+            );
+          })}
         </div>
       </section>
 
@@ -219,18 +246,32 @@ export function Storefront({ products }: StorefrontProps) {
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
               {tileCategories.map((cat) => {
                 const count = categoryCounts.get(cat) || 0;
+                const slug = categoryToSlug(cat);
+                const imgSrc = CATEGORY_IMAGES[slug];
                 return (
                   <Link
                     key={cat}
-                    href={`/category/${categoryToSlug(cat)}`}
-                    className="liquid-glass-card flex min-h-[76px] flex-col justify-between rounded-2xl p-3.5 transition-transform active:scale-[0.97] hover:border-[#D4AF37]"
+                    href={`/category/${slug}`}
+                    className="liquid-glass-card relative flex min-h-[96px] items-end justify-between overflow-hidden rounded-2xl p-3.5 transition-transform hover:border-[#D4AF37] active:scale-[0.97]"
                   >
-                    <span className="text-xs font-semibold tracking-wide text-[var(--fg)]">
-                      {cat}
-                    </span>
-                    <span className="text-[11px] text-[var(--muted)]">
-                      {count > 0 ? `${count} item${count === 1 ? "" : "s"}` : "Explore →"}
-                    </span>
+                    <div className="relative z-10 flex flex-col justify-between gap-2">
+                      <span className="text-xs font-semibold tracking-wide text-[var(--fg)]">
+                        {cat}
+                      </span>
+                      <span className="text-[11px] text-[var(--muted)]">
+                        {count > 0
+                          ? `${count} item${count === 1 ? "" : "s"}`
+                          : "Explore →"}
+                      </span>
+                    </div>
+                    {imgSrc && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={imgSrc}
+                        alt={cat}
+                        className="pointer-events-none -mb-3.5 -mr-2 h-[84px] w-[84px] shrink-0 object-contain object-bottom drop-shadow-[0_4px_10px_rgba(0,0,0,0.1)]"
+                      />
+                    )}
                   </Link>
                 );
               })}
