@@ -179,21 +179,60 @@ function parseDetailsFromTextAndUrl(targetUrl: string, extraText = "") {
   } else if (/\b(t[- ]?shirt|tee|polo)\b/i.test(combined)) {
     category = "T-Shirts";
     sub_category = "Everyday Jersey";
-  } else if (/\b(kurta|kurti|ethnic)\b/i.test(combined)) {
+  } else if (/\b(kurti|kurtis)\b/i.test(combined)) {
+    category = "Kurtis";
+    sub_category = "Contemporary Kurti";
+  } else if (/\b(kurta|kurtas)\b/i.test(combined)) {
     category = "Kurtas";
     sub_category = "Contemporary Ethnic";
+  } else if (/\b(saree|sarees|sari)\b/i.test(combined)) {
+    category = "Sarees";
+    sub_category = "Draped Saree";
+  } else if (/\b(lehenga|lehengas|ghagra)\b/i.test(combined)) {
+    category = "Lehengas";
+    sub_category = "Festive Lehenga";
+  } else if (/\b(jumpsuit|jumpsuits|romper)\b/i.test(combined)) {
+    category = "Jumpsuits";
+    sub_category = "Tailored Jumpsuit";
+  } else if (/\b(dress|dresses|gown|maxi|midi)\b/i.test(combined)) {
+    category = "Dresses";
+    sub_category = "Editorial Dress";
+  } else if (/\b(skirt|skirts)\b/i.test(combined)) {
+    category = "Skirts";
+    sub_category = "Pleated & Midi Skirt";
+  } else if (/\b(crop[- ]?top|tops|top|blouse|tunic|camisole)\b/i.test(combined)) {
+    category = "Tops";
+    sub_category = "Statement Top";
   } else if (/\b(cargo|cargos)\b/i.test(combined)) {
     category = "Cargos";
     sub_category = "Utility Cargo";
-  } else if (/\b(trouser|pant|chino|jean|denim)\b/i.test(combined)) {
+  } else if (/\b(jeans|denim)\b/i.test(combined)) {
+    category = "Jeans";
+    sub_category = "Denim";
+  } else if (/\b(trackpant|trackpants|jogger|joggers|sweatpant)\b/i.test(combined)) {
+    category = "Trackpants";
+    sub_category = "Athleisure Trackpant";
+  } else if (/\b(shorts)\b/i.test(combined)) {
+    category = "Shorts";
+    sub_category = "Tailored Shorts";
+  } else if (/\b(trouser|pant|chino)\b/i.test(combined)) {
     category = "Trousers";
-    sub_category = /\bdenim|jean\b/i.test(combined) ? "Denim" : "Tailored Trousers";
-  } else if (/\b(jacket|blazer|coat|bomber|shacket)\b/i.test(combined)) {
+    sub_category = "Tailored Trousers";
+  } else if (/\b(blazer|blazers|suit)\b/i.test(combined)) {
+    category = "Blazers";
+    sub_category = "Tailored Blazer";
+  } else if (/\b(jacket|coat|bomber|shacket)\b/i.test(combined)) {
     category = "Jackets";
-    sub_category = /\bblazer\b/i.test(combined) ? "Tailored Blazer" : "Outerwear";
-  } else if (/\b(hoodie|sweatshirt|pullover)\b/i.test(combined)) {
+    sub_category = "Outerwear";
+  } else if (/\b(hoodie|hoodies)\b/i.test(combined)) {
     category = "Hoodies";
     sub_category = "Heavyweight Fleece";
+  } else if (/\b(sweatshirt|sweatshirts)\b/i.test(combined)) {
+    category = "Sweatshirts";
+    sub_category = "Crewneck Fleece";
+  } else if (/\b(sweater|sweaters|cardigan|knitwear|pullover)\b/i.test(combined)) {
+    category = "Sweaters";
+    sub_category = "Knitwear";
   } else if (/\b(co-?ord|coord|set)\b/i.test(combined)) {
     category = "Co-ords";
     sub_category = "Matching Set";
