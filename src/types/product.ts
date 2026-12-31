@@ -118,6 +118,24 @@ export interface LiveSale {
   created_at?: string;
 }
 
+export type HangingPreset =
+  | "none"
+  | "onam"
+  | "vishu"
+  | "christmas"
+  | "new_year"
+  | "diwali"
+  | "sale_flash"
+  | "custom";
+
+export type CustomHangingStyle =
+  | "bunting"
+  | "lanterns"
+  | "flowers"
+  | "stars"
+  | "tags"
+  | "baubles";
+
 export interface SiteSettings {
   id: number;
   whatsapp_number: string;
@@ -125,4 +143,8 @@ export interface SiteSettings {
   global_tryons_today: number;
   is_tryon_enabled: boolean;
   hero_video_url?: string | null;
+  active_hanging?: HangingPreset;
+  custom_hanging_text?: string | null;
+  custom_hanging_colors?: string[];
+  custom_hanging_style?: CustomHangingStyle;
 }

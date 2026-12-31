@@ -88,3 +88,62 @@ body {
 .text-gold-flash {
   animation: goldTextFlash 1.6s ease-in-out infinite;
 }
+
+/* Event Hangings pendulum sway, floating bob, and twinkle */
+@keyframes zeriseSway {
+  0%, 100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes zeriseFloat {
+  0%, 100% {
+    transform: translateY(0px) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(1.5deg);
+  }
+}
+
+@keyframes zeriseTwinkle {
+  0%, 100% {
+    opacity: 0.7;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+.zerise-sway {
+  transform-origin: top center;
+  animation: zeriseSway 3.6s ease-in-out infinite;
+}
+
+.zerise-sway-alt {
+  transform-origin: top center;
+  animation: zeriseSway 4.2s ease-in-out infinite reverse;
+}
+
+.zerise-float {
+  transform-origin: center center;
+  animation: zeriseFloat 3.8s ease-in-out infinite;
+}
+
+.zerise-twinkle {
+  transform-origin: center center;
+  animation: zeriseTwinkle 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zerise-sway,
+  .zerise-sway-alt,
+  .zerise-float,
+  .zerise-twinkle {
+    animation: none !important;
+  }
+}

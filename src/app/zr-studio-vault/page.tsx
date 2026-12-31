@@ -21,6 +21,8 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  Shuffle,
+  Star,
   Trash2,
   Upload,
   X,
@@ -29,6 +31,8 @@ import { createClient } from "@/lib/supabase/client";
 import {
   CATEGORIES,
   ColorVariant,
+  CustomHangingStyle,
+  HangingPreset,
   LinkStatus,
   LiveSale,
   Product,
@@ -39,6 +43,7 @@ import {
 import { TactileButton } from "@/components/TactileButton";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 import { BrandLoader } from "@/components/Preloader";
+import { EventHangings } from "@/components/EventHangings";
 import { compressProductImage } from "@/lib/imageCompression";
 
 const ADMIN_EMAILS = ["shanmaxshaji@gmail.com", "zerise.in@gmail.com"];
@@ -61,7 +66,7 @@ interface ProfileRow {
   last_login_date: string;
 }
 
-type AdminTab = "analytics" | "products" | "live_sales" | "settings";
+type AdminTab = "analytics" | "products" | "live_sales" | "hangings" | "settings";
 
 function getNextBrandCode(products: Product[]): string {
   let maxNum = 0;
@@ -144,6 +149,17 @@ export default function AdminVaultPage() {
   // Link Guard State
   const [verifyingLinks, setVerifyingLinks] = useState(false);
   const [verifyMsg, setVerifyMsg] = useState<string | null>(null);
+
+  // Event Hangings State
+  const [activeHanging, setActiveHanging] = useState<HangingPreset>("none");
+  const [customHangingText, setCustomHangingText] = useState("");
+  const [customHangingColors, setCustomHangingColors] = useState<
+    [string, string, string]
+  >(["#D4AF37", "#FFFFFF", "#0A0A0A"]);
+  const [customHangingStyle, setCustomHangingStyle] =
+    useState<CustomHangingStyle>("bunting");
+  const [savingHanging, setSavingHanging] = useState(false);
+  const [hangingMsg, setHangingMsg] = useState<string | null>(null);
   const [colorVariants, setColorVariants] = useState<ColorVariant[]>([]);
   const [variantName, setVariantName] = useState("");
   const [variantHex, setVariantHex] = useState("#0A0A0A");
@@ -203,7 +219,20 @@ export default function AdminVaultPage() {
       }
     }
     if (profs) setProfiles(profs as ProfileRow[]);
-    if (site) setSettings(site as SiteSettings);
+    if (site) {
+      const s = site as SiteSettings;
+      setSettings(s);
+      if (s.active_hanging) setActiveHanging(s.active_hanging);
+      setCustomHangingText(s.custom_hanging_text ?? "");
+      if (Array.isArray(s.custom_hanging_colors) && s.custom_hanging_colors.length >= 3) {
+        setCustomHangingColors([
+          s.custom_hanging_colors[0],
+          s.custom_hanging_colors[1],
+          s.custom_hanging_colors[2],
+        ]);
+      }
+      if (s.custom_hanging_style) setCustomHangingStyle(s.custom_hanging_style);
+    }
     if (sales) setLiveSales(sales as LiveSale[]);
   }, [supabase, editingId]);
 
@@ -737,6 +766,52 @@ export default function AdminVaultPage() {
     await loadAllData();
   };
 
+  const handleRandomizeHanging = () => {
+    const styles: CustomHangingStyle[] = [
+      "bunting",
+      "lanterns",
+      "flowers",
+      "stars",
+      "tags",
+      "baubles",
+    ];
+    const palettes: [string, string, string][] = [
+      ["#D4AF37", "#FFFFFF", "#0A0A0A"],
+      ["#E11D48", "#FFF1F2", "#0A0A0A"],
+      ["#059669", "#ECFDF5", "#D4AF37"],
+      ["#7C3AED", "#F5F3FF", "#FBBF24"],
+      ["#EA580C", "#FFF7ED", "#0A0A0A"],
+      ["#0284C7", "#F0F9FF", "#D4AF37"],
+    ];
+    const randStyle = styles[Math.floor(Math.random() * styles.length)];
+    const randPalette = palettes[Math.floor(Math.random() * palettes.length)];
+    setActiveHanging("custom");
+    setCustomHangingStyle(randStyle);
+    setCustomHangingColors(randPalette);
+    setHangingMsg(null);
+  };
+
+  const handlePublishHanging = async () => {
+    setSavingHanging(true);
+    setHangingMsg(null);
+    const { error } = await supabase
+      .from("site_settings")
+      .update({
+        active_hanging: activeHanging,
+        custom_hanging_text: customHangingText.trim() || null,
+        custom_hanging_colors: customHangingColors,
+        custom_hanging_style: customHangingStyle,
+      })
+      .eq("id", 1);
+    if (error) {
+      setHangingMsg(error.message);
+    } else {
+      setHangingMsg("Event hanging published live to homepage!");
+      await loadAllData();
+    }
+    setSavingHanging(false);
+  };
+
   const handleIncrementVerifiedPurchase = async (prof: ProfileRow) => {
     await supabase
       .from("profiles")
@@ -1007,7 +1082,8 @@ export default function AdminVaultPage() {
             { id: "analytics", label: "01 • Performance", icon: BarChart3 },
             { id: "products", label: "02 • Product Studio", icon: Package },
             { id: "live_sales", label: "03 • Live Sales", icon: Flame },
-            { id: "settings", label: "04 • Global Settings", icon: Settings },
+            { id: "hangings", label: "04 • Event Hangings", icon: Star },
+            { id: "settings", label: "05 • Global Settings", icon: Settings },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -2380,7 +2456,190 @@ export default function AdminVaultPage() {
         </div>
       )}
 
-      {/* TAB 04: GLOBAL SETTINGS */}
+      {/* TAB 04: EVENT HANGINGS */}
+      {activeTab === "hangings" && (
+        <div className="space-y-6">
+          {/* Live Top-Bar Preview Strip */}
+          <section className="liquid-glass rounded-3xl p-5 sm:p-6">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-medium text-[var(--fg)]">
+                  Live Top-Bar Preview
+                </h2>
+                <p className="text-xs text-[var(--muted)]">
+                  Exact preview of the top hanging shown on the homepage.
+                </p>
+              </div>
+              <TactileButton
+                type="button"
+                onClick={handlePublishHanging}
+                disabled={savingHanging}
+                className="min-h-[44px] rounded-full bg-[var(--fg)] px-6 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--bg)]"
+              >
+                {savingHanging ? "Publishing..." : "Publish Hanging"}
+              </TactileButton>
+            </div>
+
+            <EventHangings
+              previewMode
+              preset={activeHanging}
+              customText={customHangingText}
+              customColors={customHangingColors}
+              customStyle={customHangingStyle}
+            />
+            {activeHanging === "none" && (
+              <p className="mt-2 text-center text-xs text-[var(--muted)]">
+                Currently Off — select a preset or build a custom event below.
+              </p>
+            )}
+            {hangingMsg && (
+              <p className="mt-2.5 text-xs font-medium text-[#D4AF37]">
+                {hangingMsg}
+              </p>
+            )}
+          </section>
+
+          {/* Preset Template Grid */}
+          <section className="liquid-glass rounded-3xl p-5 sm:p-6">
+            <h3 className="mb-3 text-sm font-medium text-[var(--fg)]">
+              Pre-Built Festive &amp; Sale Presets
+            </h3>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {(
+                [
+                  { id: "none", label: "Off", desc: "No hanging" },
+                  { id: "onam", label: "Onam", desc: "Marigold & kasavu" },
+                  { id: "vishu", label: "Vishu", desc: "Kanikonna & bells" },
+                  { id: "christmas", label: "Christmas", desc: "Pine & baubles" },
+                  { id: "new_year", label: "New Year", desc: "Stars & 2027 art" },
+                  { id: "diwali", label: "Diwali", desc: "Glowing kandils" },
+                  { id: "sale_flash", label: "Flash Sale", desc: "Swaying SALE tags" },
+                  { id: "custom", label: "Custom", desc: "Your own builder" },
+                ] as const
+              ).map((item) => {
+                const selected = activeHanging === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveHanging(item.id);
+                      setHangingMsg(null);
+                    }}
+                    className={`flex min-h-[72px] flex-col items-start justify-between rounded-2xl border p-3.5 text-left transition ${
+                      selected
+                        ? "border-[#D4AF37] bg-[#D4AF37]/15"
+                        : "border-[var(--border)] bg-white/60 hover:border-[#D4AF37]/60"
+                    }`}
+                  >
+                    <span className="text-xs font-semibold text-[var(--fg)]">
+                      {item.label}
+                    </span>
+                    <span className="text-[11px] text-[var(--muted)]">
+                      {item.desc}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Custom Event Builder Card */}
+          <section className="liquid-glass rounded-3xl p-5 sm:p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-medium text-[var(--fg)]">
+                  Custom Event Builder
+                </h3>
+                <p className="text-xs text-[var(--muted)]">
+                  Design your own hanging style, colors, and top banner text.
+                </p>
+              </div>
+              <TactileButton
+                type="button"
+                onClick={handleRandomizeHanging}
+                className="liquid-glass flex min-h-[40px] items-center gap-1.5 rounded-full px-4 text-xs font-semibold text-[var(--fg)] hover:border-[#D4AF37]"
+              >
+                <Shuffle className="h-3.5 w-3.5 text-[#D4AF37]" />
+                <span>Randomize</span>
+              </TactileButton>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
+                  Custom Event Text (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={customHangingText}
+                  onChange={(e) => {
+                    setCustomHangingText(e.target.value);
+                    if (activeHanging !== "custom") setActiveHanging("custom");
+                  }}
+                  placeholder="e.g. Eid Mubarak • Festive Drops"
+                  className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 text-sm text-[var(--fg)]"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted)]">
+                  Hanging Style
+                </label>
+                <select
+                  value={customHangingStyle}
+                  onChange={(e) => {
+                    setCustomHangingStyle(e.target.value as CustomHangingStyle);
+                    if (activeHanging !== "custom") setActiveHanging("custom");
+                  }}
+                  className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3 text-sm text-[var(--fg)]"
+                >
+                  <option value="bunting">Bunting</option>
+                  <option value="lanterns">Lanterns</option>
+                  <option value="flowers">Flowers</option>
+                  <option value="stars">Stars</option>
+                  <option value="tags">Sale Tags</option>
+                  <option value="baubles">Baubles</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {(["Primary", "Secondary", "Accent"] as const).map((lbl, idx) => (
+                <div
+                  key={lbl}
+                  className="flex min-h-[48px] items-center justify-between gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 px-3"
+                >
+                  <span className="text-xs font-medium text-[var(--muted)]">
+                    {lbl}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={customHangingColors[idx]}
+                      onChange={(e) => {
+                        const next: [string, string, string] = [
+                          ...customHangingColors,
+                        ] as [string, string, string];
+                        next[idx] = e.target.value;
+                        setCustomHangingColors(next);
+                        if (activeHanging !== "custom") setActiveHanging("custom");
+                      }}
+                      aria-label={`${lbl} color`}
+                      className="h-7 w-7 cursor-pointer border-0 bg-transparent"
+                    />
+                    <span className="font-mono text-xs text-[var(--fg)]">
+                      {customHangingColors[idx]}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* TAB 05: GLOBAL SETTINGS */}
       {activeTab === "settings" && (
         <form
           onSubmit={handleSaveSettings}
@@ -2519,6 +2778,7 @@ export default function AdminVaultPage() {
             { id: "analytics", label: "Analytics", icon: BarChart3 },
             { id: "products", label: "Products", icon: Package },
             { id: "live_sales", label: "Sales", icon: Flame },
+            { id: "hangings", label: "Hangings", icon: Star },
             { id: "settings", label: "Settings", icon: Settings },
           ] as const
         ).map((tab) => {

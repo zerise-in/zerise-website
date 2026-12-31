@@ -315,3 +315,13 @@ drop policy if exists "Admin read click_events" on click_events;
 create policy "Admin read click_events"
   on click_events for select
   using (auth.jwt() ->> 'email' in ('shanmaxshaji@gmail.com', 'zerise.in@gmail.com'));
+
+-- ================================================================================
+-- TOP-HANGING EVENT DECORATIONS & CUSTOM EVENT BUILDER
+-- ================================================================================
+
+alter table site_settings
+  add column if not exists active_hanging text default 'none',
+  add column if not exists custom_hanging_text text,
+  add column if not exists custom_hanging_colors text[] default array['#D4AF37', '#FFFFFF', '#0A0A0A'],
+  add column if not exists custom_hanging_style text default 'bunting';

@@ -1,13 +1,23 @@
 import { Suspense } from "react";
 import { Storefront } from "@/components/Storefront";
 import { StyleIntro } from "@/components/StyleIntro";
+import { EventHangings } from "@/components/EventHangings";
 import { createClient } from "@/lib/supabase/server";
-import { LiveSale, Product } from "@/types/product";
+import {
+  CustomHangingStyle,
+  HangingPreset,
+  LiveSale,
+  Product,
+} from "@/types/product";
 
 async function StorefrontLoader() {
   let products: Product[] = [];
   let liveSales: LiveSale[] = [];
   let heroVideoUrl: string | null = null;
+  let activeHanging: HangingPreset = "none";
+  let customHangingText: string | null = null;
+  let customHangingColors: string[] | null = null;
+  let customHangingStyle: CustomHangingStyle = "bunting";
 
   try {
     if (
@@ -32,7 +42,9 @@ async function StorefrontLoader() {
             .order("created_at", { ascending: false }),
           supabase
             .from("site_settings")
-            .select("hero_video_url")
+            .select(
+              "hero_video_url, active_hanging, custom_hanging_text, custom_hanging_colors, custom_hanging_style"
+            )
             .eq("id", 1)
             .maybeSingle(),
         ]);
@@ -46,6 +58,18 @@ async function StorefrontLoader() {
       if (settings?.hero_video_url) {
         heroVideoUrl = settings.hero_video_url;
       }
+      if (settings?.active_hanging) {
+        activeHanging = settings.active_hanging as HangingPreset;
+      }
+      if (settings?.custom_hanging_text) {
+        customHangingText = settings.custom_hanging_text;
+      }
+      if (Array.isArray(settings?.custom_hanging_colors)) {
+        customHangingColors = settings.custom_hanging_colors;
+      }
+      if (settings?.custom_hanging_style) {
+        customHangingStyle = settings.custom_hanging_style as CustomHangingStyle;
+      }
     }
   } catch {
     products = [];
@@ -54,6 +78,12 @@ async function StorefrontLoader() {
 
   return (
     <>
+      <EventHangings
+        preset={activeHanging}
+        customText={customHangingText}
+        customColors={customHangingColors}
+        customStyle={customHangingStyle}
+      />
       <StyleIntro heroVideoUrl={heroVideoUrl} />
       <Storefront products={products} liveSales={liveSales} />
     </>
