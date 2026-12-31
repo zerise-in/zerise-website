@@ -6,6 +6,7 @@ import { GrainOverlay } from "@/components/GrainOverlay";
 import { Preloader } from "@/components/Preloader";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
+import { InAppBrowserGuard } from "@/components/InAppBrowserGuard";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -117,6 +118,7 @@ export default function RootLayout({
         <ThemeProvider>
           <GrainOverlay />
           <Preloader />
+          <InAppBrowserGuard />
           <Header />
           <div className="flex-1 flex flex-col">{children}</div>
           <Footer />

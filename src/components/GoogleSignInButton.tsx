@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { TactileButton } from "./TactileButton";
+import { isInAppBrowser } from "./InAppBrowserGuard";
 
 interface GoogleCredentialResponse {
   credential: string;
@@ -142,7 +143,21 @@ export function GoogleSignInButton({
     };
   }, [clientId, onSuccess, onError]);
 
+  const [inApp, setInApp] = useState(false);
+
+  useEffect(() => {
+    setInApp(isInAppBrowser());
+  }, []);
+
+  const openExternalBrowserModal = () => {
+    window.dispatchEvent(new CustomEvent("zr:open-external-browser"));
+  };
+
   const handleFallbackOAuth = async () => {
+    if (isInAppBrowser()) {
+      openExternalBrowserModal();
+      return;
+    }
     const supabase = createClient();
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
@@ -172,11 +187,19 @@ export function GoogleSignInButton({
   }
 
   return (
-    <div className="w-full">
+    <div className="relative w-full">
       <div
         ref={buttonContainerRef}
         className="flex min-h-[44px] w-full items-center justify-center overflow-hidden"
       />
+      {inApp && (
+        <button
+          type="button"
+          aria-label="Continue with Google"
+          onClick={openExternalBrowserModal}
+          className="absolute inset-0 z-10 cursor-pointer bg-transparent"
+        />
+      )}
       {!rendered && (
         <p className="mt-1 text-center text-[11px] uppercase tracking-wider text-[var(--muted)]">
           Loading Google Sign-In...
