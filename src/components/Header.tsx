@@ -21,13 +21,12 @@ export function Header() {
         const supabase = createClient();
         const { data } = await supabase
           .from("site_settings")
-          .select("active_hanging")
+          .select("active_hanging, show_santa_hat")
           .eq("id", 1)
           .maybeSingle();
         if (mounted) {
           setShowSantaHat(
-            data?.active_hanging === "new_year" ||
-              data?.active_hanging === "christmas"
+            Boolean(data?.show_santa_hat) || data?.active_hanging === "christmas"
           );
         }
       } catch {
@@ -62,7 +61,7 @@ export function Header() {
                   src="/decorations/santa-hat.png"
                   alt=""
                   aria-hidden="true"
-                  className="zerise-hat-tilt pointer-events-none absolute -left-2.5 -top-3.5 z-10 h-6 w-6 object-contain sm:-left-3 sm:-top-4 sm:h-7 sm:w-7"
+                  className="zerise-hat-tilt pointer-events-none absolute -right-2 -top-1.5 z-10 h-5 w-5 object-contain sm:-right-2.5 sm:-top-2 sm:h-6 sm:w-6"
                 />
               )}
               <ZeriseLogo height={24} forceTheme="light" />

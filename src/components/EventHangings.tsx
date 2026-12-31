@@ -9,6 +9,9 @@ export interface EventHangingsProps {
   customText?: string | null;
   customColors?: string[] | null;
   customStyle?: CustomHangingStyle | string | null;
+  showSnowfall?: boolean;
+  show2027?: boolean;
+  showSantaHat?: boolean;
   previewMode?: boolean;
 }
 
@@ -417,12 +420,12 @@ function CornerDenseSnowfall({ previewMode }: { previewMode?: boolean }) {
 function Staggered2027Hangings({ previewMode }: { previewMode?: boolean }) {
   return (
     <svg
-      viewBox="0 0 360 116"
+      viewBox="0 0 360 66"
       preserveAspectRatio="xMidYMin meet"
       className={
         previewMode
-          ? "mx-auto h-[102px] w-[260px]"
-          : "mx-auto h-[96px] w-[240px] sm:h-[112px] sm:w-[300px]"
+          ? "mx-auto h-[62px] w-[200px]"
+          : "mx-auto h-[58px] w-[190px] sm:h-[66px] sm:w-[220px]"
       }
       aria-label="2027"
     >
@@ -437,27 +440,27 @@ function Staggered2027Hangings({ previewMode }: { previewMode?: boolean }) {
         <filter id="gold2027-shadow" x="-15%" y="-10%" width="130%" height="130%">
           <feDropShadow
             dx="0"
-            dy="2"
-            stdDeviation="1.6"
+            dy="1.5"
+            stdDeviation="1.2"
             floodColor="#0A0A0A"
             floodOpacity="0.22"
           />
         </filter>
       </defs>
 
-      {/* Digit 1: 2 (shortest string) */}
+      {/* Digit 1: 2 */}
       <g
         className="zerise-swing-1"
-        style={{ transformOrigin: "82px 0px" }}
+        style={{ transformOrigin: "144px 0px" }}
         filter="url(#gold2027-shadow)"
       >
-        <line x1="82" y1="0" x2="82" y2="20" stroke="#B68B2D" strokeWidth="1.2" />
+        <line x1="144" y1="0" x2="144" y2="18" stroke="#B68B2D" strokeWidth="1" />
         <text
-          x="82"
-          y="54"
+          x="144"
+          y="44"
           textAnchor="middle"
           fill="url(#gold2027)"
-          fontSize="44"
+          fontSize="28"
           fontWeight="300"
           fontFamily="var(--font-geist-sans), system-ui, sans-serif"
         >
@@ -465,19 +468,19 @@ function Staggered2027Hangings({ previewMode }: { previewMode?: boolean }) {
         </text>
       </g>
 
-      {/* Digit 2: 0 (slightly lower) */}
+      {/* Digit 2: 0 */}
       <g
         className="zerise-swing-2"
-        style={{ transformOrigin: "145px 0px" }}
+        style={{ transformOrigin: "168px 0px" }}
         filter="url(#gold2027-shadow)"
       >
-        <line x1="145" y1="0" x2="145" y2="30" stroke="#B68B2D" strokeWidth="1.2" />
+        <line x1="168" y1="0" x2="168" y2="18" stroke="#B68B2D" strokeWidth="1" />
         <text
-          x="145"
-          y="64"
+          x="168"
+          y="44"
           textAnchor="middle"
           fill="url(#gold2027)"
-          fontSize="44"
+          fontSize="28"
           fontWeight="300"
           fontFamily="var(--font-geist-sans), system-ui, sans-serif"
         >
@@ -485,19 +488,19 @@ function Staggered2027Hangings({ previewMode }: { previewMode?: boolean }) {
         </text>
       </g>
 
-      {/* Digit 3: 2 (lower-mid height) */}
+      {/* Digit 3: 2 */}
       <g
         className="zerise-swing-3"
-        style={{ transformOrigin: "212px 0px" }}
+        style={{ transformOrigin: "192px 0px" }}
         filter="url(#gold2027-shadow)"
       >
-        <line x1="212" y1="0" x2="212" y2="46" stroke="#B68B2D" strokeWidth="1.2" />
+        <line x1="192" y1="0" x2="192" y2="18" stroke="#B68B2D" strokeWidth="1" />
         <text
-          x="212"
-          y="80"
+          x="192"
+          y="44"
           textAnchor="middle"
           fill="url(#gold2027)"
-          fontSize="44"
+          fontSize="28"
           fontWeight="300"
           fontFamily="var(--font-geist-sans), system-ui, sans-serif"
         >
@@ -505,19 +508,19 @@ function Staggered2027Hangings({ previewMode }: { previewMode?: boolean }) {
         </text>
       </g>
 
-      {/* Digit 4: 7 (longest string / lowest) */}
+      {/* Digit 4: 7 */}
       <g
         className="zerise-swing-4"
-        style={{ transformOrigin: "278px 0px" }}
+        style={{ transformOrigin: "216px 0px" }}
         filter="url(#gold2027-shadow)"
       >
-        <line x1="278" y1="0" x2="278" y2="62" stroke="#B68B2D" strokeWidth="1.2" />
+        <line x1="216" y1="0" x2="216" y2="18" stroke="#B68B2D" strokeWidth="1" />
         <text
-          x="278"
-          y="96"
+          x="216"
+          y="44"
           textAnchor="middle"
           fill="url(#gold2027)"
-          fontSize="44"
+          fontSize="28"
           fontWeight="300"
           fontFamily="var(--font-geist-sans), system-ui, sans-serif"
         >
@@ -533,6 +536,9 @@ export function EventHangings({
   customText,
   customColors,
   customStyle = "bunting",
+  showSnowfall,
+  show2027,
+  showSantaHat,
   previewMode = false,
 }: EventHangingsProps) {
   const pathname = usePathname();
@@ -541,7 +547,13 @@ export function EventHangings({
     return null;
   }
 
-  if (!preset || preset === "none") {
+  const effectiveSnow = showSnowfall ?? preset === "new_year";
+  const effective2027 = show2027 ?? preset === "new_year";
+  const effectiveHat = showSantaHat ?? preset === "christmas";
+  const hasPresetGraphic =
+    Boolean(preset) && preset !== "none" && preset !== "new_year";
+
+  if (!effectiveSnow && !effective2027 && !hasPresetGraphic && !(previewMode && effectiveHat)) {
     return null;
   }
 
@@ -550,37 +562,6 @@ export function EventHangings({
     customColors?.[1] || DEFAULT_COLORS[1],
     customColors?.[2] || DEFAULT_COLORS[2],
   ];
-
-  if (preset === "new_year") {
-    return (
-      <>
-        <CornerDenseSnowfall previewMode={previewMode} />
-        <div
-          aria-hidden="true"
-          className={
-            previewMode
-              ? "pointer-events-none relative h-[116px] w-full select-none overflow-hidden rounded-2xl border border-[var(--border)] bg-gradient-to-b from-black/15 via-black/5 to-transparent"
-              : "pointer-events-none fixed inset-x-0 top-0 z-40 h-[116px] select-none overflow-hidden"
-          }
-        >
-          {previewMode && (
-            <div className="absolute left-3 top-4 inline-flex items-center">
-              <span className="relative inline-flex items-center font-serif text-base font-semibold tracking-tight text-[#0A0A0A]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/decorations/santa-hat.png"
-                  alt=""
-                  className="zerise-hat-tilt pointer-events-none absolute -left-2.5 -top-3.5 h-6 w-6 object-contain"
-                />
-                zérise
-              </span>
-            </div>
-          )}
-          <Staggered2027Hangings previewMode={previewMode} />
-        </div>
-      </>
-    );
-  }
 
   const renderGraphic = () => {
     switch (preset) {
@@ -636,15 +617,34 @@ export function EventHangings({
   };
 
   return (
-    <div
-      aria-hidden="true"
-      className={
-        previewMode
-          ? "pointer-events-none relative h-[106px] w-full select-none overflow-hidden rounded-2xl border border-[var(--border)] bg-gradient-to-b from-black/5 via-white/40 to-transparent"
-          : "pointer-events-none fixed inset-x-0 top-0 z-40 h-[106px] select-none overflow-hidden"
-      }
-    >
-      {renderGraphic()}
-    </div>
+    <>
+      {effectiveSnow && <CornerDenseSnowfall previewMode={previewMode} />}
+      {(effective2027 || hasPresetGraphic || (previewMode && effectiveHat)) && (
+        <div
+          aria-hidden="true"
+          className={
+            previewMode
+              ? "pointer-events-none relative h-[106px] w-full select-none overflow-hidden rounded-2xl border border-[var(--border)] bg-gradient-to-b from-black/15 via-black/5 to-transparent"
+              : "pointer-events-none fixed inset-x-0 top-0 z-40 h-[106px] select-none overflow-hidden"
+          }
+        >
+          {previewMode && effectiveHat && (
+            <div className="absolute left-3 top-4 inline-flex items-center">
+              <span className="relative inline-flex items-center font-serif text-base font-semibold tracking-tight text-[#0A0A0A]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/decorations/santa-hat.png"
+                  alt=""
+                  className="zerise-hat-tilt pointer-events-none absolute -right-2 -top-1.5 h-5 w-5 object-contain"
+                />
+                zérise
+              </span>
+            </div>
+          )}
+          {effective2027 && <Staggered2027Hangings previewMode={previewMode} />}
+          {hasPresetGraphic && renderGraphic()}
+        </div>
+      )}
+    </>
   );
 }

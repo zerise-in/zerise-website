@@ -160,6 +160,9 @@ export default function AdminVaultPage() {
     useState<CustomHangingStyle>("bunting");
   const [savingHanging, setSavingHanging] = useState(false);
   const [hangingMsg, setHangingMsg] = useState<string | null>(null);
+  const [showSantaHat, setShowSantaHat] = useState(false);
+  const [showSnowfall, setShowSnowfall] = useState(false);
+  const [show2027, setShow2027] = useState(false);
   const [colorVariants, setColorVariants] = useState<ColorVariant[]>([]);
   const [variantName, setVariantName] = useState("");
   const [variantHex, setVariantHex] = useState("#0A0A0A");
@@ -232,6 +235,9 @@ export default function AdminVaultPage() {
         ]);
       }
       if (s.custom_hanging_style) setCustomHangingStyle(s.custom_hanging_style);
+      setShowSantaHat(Boolean(s.show_santa_hat));
+      setShowSnowfall(Boolean(s.show_snowfall));
+      setShow2027(Boolean(s.show_2027));
     }
     if (sales) setLiveSales(sales as LiveSale[]);
   }, [supabase, editingId]);
@@ -801,6 +807,9 @@ export default function AdminVaultPage() {
         custom_hanging_text: customHangingText.trim() || null,
         custom_hanging_colors: customHangingColors,
         custom_hanging_style: customHangingStyle,
+        show_santa_hat: showSantaHat,
+        show_snowfall: showSnowfall,
+        show_2027: show2027,
       })
       .eq("id", 1);
     if (error) {
@@ -2486,10 +2495,13 @@ export default function AdminVaultPage() {
               customText={customHangingText}
               customColors={customHangingColors}
               customStyle={customHangingStyle}
+              showSnowfall={showSnowfall}
+              show2027={show2027}
+              showSantaHat={showSantaHat}
             />
-            {activeHanging === "none" && (
+            {activeHanging === "none" && !showSantaHat && !showSnowfall && !show2027 && (
               <p className="mt-2 text-center text-xs text-[var(--muted)]">
-                Currently Off — select a preset or build a custom event below.
+                Currently Off — select a preset, toggle individual effects, or build a custom event below.
               </p>
             )}
             {hangingMsg && (
@@ -2497,6 +2509,65 @@ export default function AdminVaultPage() {
                 {hangingMsg}
               </p>
             )}
+          </section>
+
+          {/* Independent Toggles: Santa Hat, Snowfall, Hanging 2027 */}
+          <section className="liquid-glass rounded-3xl p-5 sm:p-6">
+            <h3 className="mb-1 text-sm font-medium text-[var(--fg)]">
+              Independent Decoration Controls
+            </h3>
+            <p className="mb-3 text-xs text-[var(--muted)]">
+              Turn on or off the Santa Hat, Snowfall, and 2027 Hangings separately — mix and match anytime.
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {[
+                {
+                  label: "Logo Santa Hat",
+                  desc: "On top-right of zérise logo",
+                  checked: showSantaHat,
+                  onChange: (v: boolean) => setShowSantaHat(v),
+                },
+                {
+                  label: "Snowfall Effect",
+                  desc: "Corner-dense ice & snow",
+                  checked: showSnowfall,
+                  onChange: (v: boolean) => setShowSnowfall(v),
+                },
+                {
+                  label: "Hanging 2027",
+                  desc: "Gold swinging 2027 digits",
+                  checked: show2027,
+                  onChange: (v: boolean) => setShow2027(v),
+                },
+              ].map((ctrl) => (
+                <label
+                  key={ctrl.label}
+                  className={`flex min-h-[60px] cursor-pointer items-center justify-between gap-3 rounded-2xl border p-3.5 transition ${
+                    ctrl.checked
+                      ? "border-[#D4AF37] bg-[#D4AF37]/15"
+                      : "border-[var(--border)] bg-white/60"
+                  }`}
+                >
+                  <div>
+                    <span className="block text-xs font-semibold text-[var(--fg)]">
+                      {ctrl.label}
+                    </span>
+                    <span className="block text-[11px] text-[var(--muted)]">
+                      {ctrl.desc}
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={ctrl.checked}
+                    onChange={(e) => {
+                      ctrl.onChange(e.target.checked);
+                      setHangingMsg(null);
+                    }}
+                    className="h-5 w-5 shrink-0 accent-[#D4AF37]"
+                  />
+                </label>
+              ))}
+            </div>
           </section>
 
           {/* Preset Template Grid */}
@@ -2524,6 +2595,19 @@ export default function AdminVaultPage() {
                     type="button"
                     onClick={() => {
                       setActiveHanging(item.id);
+                      if (item.id === "none") {
+                        setShowSantaHat(false);
+                        setShowSnowfall(false);
+                        setShow2027(false);
+                      } else if (item.id === "new_year") {
+                        setShowSantaHat(true);
+                        setShowSnowfall(true);
+                        setShow2027(true);
+                      } else if (item.id === "christmas") {
+                        setShowSantaHat(true);
+                        setShowSnowfall(false);
+                        setShow2027(false);
+                      }
                       setHangingMsg(null);
                     }}
                     className={`flex min-h-[72px] flex-col items-start justify-between rounded-2xl border p-3.5 text-left transition ${

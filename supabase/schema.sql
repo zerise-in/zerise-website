@@ -325,3 +325,9 @@ alter table site_settings
   add column if not exists custom_hanging_text text,
   add column if not exists custom_hanging_colors text[] default array['#D4AF37', '#FFFFFF', '#0A0A0A'],
   add column if not exists custom_hanging_style text default 'bunting';
+
+-- Independent toggles for Logo Santa Hat, Snowfall Effect, and Hanging 2027
+alter table site_settings
+  add column if not exists show_santa_hat boolean default false,
+  add column if not exists show_snowfall boolean default false,
+  add column if not exists show_2027 boolean default false;

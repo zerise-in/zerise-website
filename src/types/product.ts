@@ -147,4 +147,7 @@ export interface SiteSettings {
   custom_hanging_text?: string | null;
   custom_hanging_colors?: string[];
   custom_hanging_style?: CustomHangingStyle;
+  show_santa_hat?: boolean;
+  show_snowfall?: boolean;
+  show_2027?: boolean;
 }

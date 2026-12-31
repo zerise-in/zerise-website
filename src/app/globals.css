@@ -184,10 +184,10 @@ b,
 
 @keyframes zeriseHatTilt {
   0%, 100% {
-    transform: rotate(-18deg) translateY(0px);
+    transform: scaleX(-1) rotate(-14deg) translateY(0px);
   }
   50% {
-    transform: rotate(-14deg) translateY(-1px);
+    transform: scaleX(-1) rotate(-10deg) translateY(-1px);
   }
 }
 
@@ -204,19 +204,19 @@ b,
 }
 
 .zerise-swing-1 {
-  animation: zeriseSwing1 5.8s ease-in-out 0s infinite alternate;
+  animation: zeriseSwing1 2.6s ease-in-out 0s infinite alternate;
 }
 
 .zerise-swing-2 {
-  animation: zeriseSwing2 6.7s ease-in-out -1.4s infinite alternate;
+  animation: zeriseSwing2 3.1s ease-in-out -1.1s infinite alternate;
 }
 
 .zerise-swing-3 {
-  animation: zeriseSwing3 5.3s ease-in-out -2.8s infinite alternate;
+  animation: zeriseSwing3 2.4s ease-in-out -1.9s infinite alternate;
 }
 
 .zerise-swing-4 {
-  animation: zeriseSwing4 7.2s ease-in-out -0.9s infinite alternate;
+  animation: zeriseSwing4 3.4s ease-in-out -0.7s infinite alternate;
 }
 
 .zerise-hat-tilt {
