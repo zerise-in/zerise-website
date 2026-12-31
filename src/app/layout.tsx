@@ -39,6 +39,9 @@ export const metadata: Metadata = {
   applicationName: "Zérise",
   description:
     "Ultra-minimal, luxury editorial fashion curation, direct reselling, and zero-retention AI Virtual Try-On studio at Zérise.",
+  verification: {
+    google: "PPEiahX3gfGaKuzsxlFi2nbie5sRmAdCQGsL5BuQhdg",
+  },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },
