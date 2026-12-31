@@ -177,3 +177,48 @@ export interface SiteSettings {
   show_snowfall?: boolean;
   show_2027?: boolean;
 }
+
+export interface PromoBanner {
+  id: string;
+  title: string;
+  image_url: string;
+  cta_link: string;
+  display_order: number;
+  is_active: boolean;
+  created_at?: string;
+}
+
+export const DEFAULT_PROMO_BANNERS: PromoBanner[] = [
+  {
+    id: "default-winter-27",
+    title: "Winter 27 Edit",
+    image_url: "/banners/winter-27-edit.png",
+    cta_link: "/shop/all",
+    display_order: 1,
+    is_active: true,
+  },
+  {
+    id: "default-wear-it-out",
+    title: "Wear It Out",
+    image_url: "/banners/wear-it-out.png",
+    cta_link: "/wear-it-out",
+    display_order: 2,
+    is_active: true,
+  },
+  {
+    id: "default-free-credits",
+    title: "Get Free Try-On Credits",
+    image_url: "/banners/free-credits.png",
+    cta_link: "/referrals",
+    display_order: 3,
+    is_active: true,
+  },
+  {
+    id: "default-under-999",
+    title: "Under ₹999 Edit",
+    image_url: "/banners/under-999.png",
+    cta_link: "/under-999",
+    display_order: 4,
+    is_active: true,
+  },
+];

@@ -6,20 +6,28 @@ import { ArrowRight, Flame, Search, X } from "lucide-react";
 import {
   CATEGORIES,
   CATEGORY_IMAGES,
+  DEFAULT_PROMO_BANNERS,
   LiveSale,
   Product,
+  PromoBanner,
   categoryToSlug,
 } from "@/types/product";
 import { ProductCard } from "./ProductCard";
 import { TactileButton } from "./TactileButton";
 import { ZeriseLogo } from "./ZeriseLogo";
+import { HeroPromoCarousel } from "./HeroPromoCarousel";
 
 interface StorefrontProps {
   products: Product[];
   liveSales?: LiveSale[];
+  promoBanners?: PromoBanner[];
 }
 
-export function Storefront({ products, liveSales = [] }: StorefrontProps) {
+export function Storefront({
+  products,
+  liveSales = [],
+  promoBanners = DEFAULT_PROMO_BANNERS,
+}: StorefrontProps) {
   const [query, setQuery] = useState("");
 
   useEffect(() => {
@@ -179,6 +187,9 @@ export function Storefront({ products, liveSales = [] }: StorefrontProps) {
           })}
         </div>
       </section>
+
+      {/* Homepage Promo Banner Carousel */}
+      <HeroPromoCarousel banners={promoBanners} />
 
       {/* Live Fashion Sales & Store Drops Strip */}
       {liveSales.length > 0 && (

@@ -331,3 +331,51 @@ alter table site_settings
   add column if not exists show_santa_hat boolean default false,
   add column if not exists show_snowfall boolean default false,
   add column if not exists show_2027 boolean default false;
+
+-- ================================================================================
+-- HOMEPAGE PROMO BANNERS CAROUSEL + BANNERS STORAGE BUCKET
+-- ================================================================================
+
+create table if not exists promo_banners (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  image_url text not null,
+  cta_link text not null default '/shop/all',
+  display_order int not null default 1,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+alter table promo_banners enable row level security;
+
+drop policy if exists "Public read active promo_banners" on promo_banners;
+create policy "Public read active promo_banners"
+  on promo_banners for select
+  using (is_active = true);
+
+drop policy if exists "Admin manage promo_banners" on promo_banners;
+create policy "Admin manage promo_banners"
+  on promo_banners for all
+  using (auth.jwt() ->> 'email' in ('shanmaxshaji@gmail.com', 'zerise.in@gmail.com'))
+  with check (auth.jwt() ->> 'email' in ('shanmaxshaji@gmail.com', 'zerise.in@gmail.com'));
+
+insert into storage.buckets (id, name, public)
+values ('banners', 'banners', true)
+on conflict (id) do nothing;
+
+drop policy if exists "Public read banners bucket" on storage.objects;
+create policy "Public read banners bucket"
+  on storage.objects for select
+  using (bucket_id = 'banners');
+
+drop policy if exists "Admin manage banners bucket" on storage.objects;
+create policy "Admin manage banners bucket"
+  on storage.objects for all
+  using (
+    bucket_id = 'banners'
+    and auth.jwt() ->> 'email' in ('shanmaxshaji@gmail.com', 'zerise.in@gmail.com')
+  )
+  with check (
+    bucket_id = 'banners'
+    and auth.jwt() ->> 'email' in ('shanmaxshaji@gmail.com', 'zerise.in@gmail.com')
+  );

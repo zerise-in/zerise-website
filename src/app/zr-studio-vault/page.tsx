@@ -11,6 +11,7 @@ import {
   Eye,
   EyeOff,
   Flame,
+  Image as ImageIcon,
   Link2,
   Layers,
   Lock,
@@ -39,6 +40,7 @@ import {
   Product,
   ProductType,
   AffiliatePlatform,
+  PromoBanner,
   SiteSettings,
 } from "@/types/product";
 import { TactileButton } from "@/components/TactileButton";
@@ -102,6 +104,7 @@ type AdminTab =
   | "bulk_import"
   | "live_sales"
   | "hangings"
+  | "banners"
   | "settings";
 
 function getNextBrandCode(products: Product[]): string {
@@ -130,6 +133,14 @@ export default function AdminVaultPage() {
   const [activeTab, setActiveTab] = useState<AdminTab>("products");
   const [products, setProducts] = useState<Product[]>([]);
   const [profiles, setProfiles] = useState<ProfileRow[]>([]);
+  const [banners, setBanners] = useState<PromoBanner[]>([]);
+  const [bannerTitle, setBannerTitle] = useState("");
+  const [bannerImageUrl, setBannerImageUrl] = useState("");
+  const [bannerCtaLink, setBannerCtaLink] = useState("/shop/all");
+  const [bannerUploading, setBannerUploading] = useState(false);
+  const [bannerSaving, setBannerSaving] = useState(false);
+  const [bannerMsg, setBannerMsg] = useState<string | null>(null);
+  const [bannerLinkEdits, setBannerLinkEdits] = useState<Record<string, string>>({});
   const [settings, setSettings] = useState<SiteSettings>({
     id: 1,
     whatsapp_number: "919188631390",
@@ -289,7 +300,156 @@ export default function AdminVaultPage() {
       setShow2027(Boolean(s.show_2027));
     }
     if (sales) setLiveSales(sales as LiveSale[]);
+
+    try {
+      const bRes = await fetch("/api/admin/banners");
+      if (bRes.ok) {
+        const bData = await bRes.json();
+        if (Array.isArray(bData.banners)) {
+          setBanners(bData.banners as PromoBanner[]);
+          const map: Record<string, string> = {};
+          for (const b of bData.banners as PromoBanner[]) {
+            map[b.id] = b.cta_link;
+          }
+          setBannerLinkEdits(map);
+        }
+      }
+    } catch {
+      // Ignore if table not yet migrated
+    }
   }, [supabase, editingId]);
+
+  const handleUploadBannerFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setBannerUploading(true);
+    setBannerMsg(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/admin/upload-banner", {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setBannerMsg(data.error || "Banner upload failed.");
+      } else if (data.url) {
+        setBannerImageUrl(data.url);
+        setBannerMsg("Banner image uploaded.");
+      }
+    } catch {
+      setBannerMsg("Banner upload failed.");
+    } finally {
+      setBannerUploading(false);
+    }
+  };
+
+  const handleAddBanner = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!bannerTitle.trim() || !bannerImageUrl.trim()) {
+      setBannerMsg("Title and image URL are required.");
+      return;
+    }
+    setBannerSaving(true);
+    setBannerMsg(null);
+    try {
+      const nextOrder =
+        banners.reduce((max, b) => Math.max(max, b.display_order || 0), 0) + 1;
+      const res = await fetch("/api/admin/banners", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: bannerTitle.trim(),
+          image_url: bannerImageUrl.trim(),
+          cta_link: bannerCtaLink.trim() || "/shop/all",
+          display_order: nextOrder,
+          is_active: true,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setBannerMsg(data.error || "Could not add banner.");
+      } else {
+        setBannerTitle("");
+        setBannerImageUrl("");
+        setBannerCtaLink("/shop/all");
+        setBannerMsg("Banner added to homepage carousel.");
+        await loadAllData();
+      }
+    } finally {
+      setBannerSaving(false);
+    }
+  };
+
+  const handleSeedDefaultBanners = async () => {
+    setBannerSaving(true);
+    setBannerMsg(null);
+    try {
+      const res = await fetch("/api/admin/banners", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ seedDefaults: true }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setBannerMsg(data.error || "Could not seed default banners.");
+      } else {
+        setBannerMsg("Seeded the 4 default promo banners.");
+        await loadAllData();
+      }
+    } finally {
+      setBannerSaving(false);
+    }
+  };
+
+  const handleToggleBannerActive = async (banner: PromoBanner) => {
+    await fetch("/api/admin/banners", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: banner.id, is_active: !banner.is_active }),
+    });
+    await loadAllData();
+  };
+
+  const handleSaveBannerLink = async (banner: PromoBanner) => {
+    const nextLink = (bannerLinkEdits[banner.id] ?? banner.cta_link).trim();
+    if (!nextLink) return;
+    await fetch("/api/admin/banners", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: banner.id, cta_link: nextLink }),
+    });
+    setBannerMsg(`Updated destination for "${banner.title}".`);
+    await loadAllData();
+  };
+
+  const handleMoveBanner = async (idx: number, direction: -1 | 1) => {
+    const targetIdx = idx + direction;
+    if (targetIdx < 0 || targetIdx >= banners.length) return;
+    const current = banners[idx];
+    const swap = banners[targetIdx];
+    await Promise.all([
+      fetch("/api/admin/banners", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: current.id, display_order: swap.display_order }),
+      }),
+      fetch("/api/admin/banners", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: swap.id, display_order: current.display_order }),
+      }),
+    ]);
+    await loadAllData();
+  };
+
+  const handleDeleteBanner = async (id: string) => {
+    await fetch(`/api/admin/banners?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    await loadAllData();
+  };
 
   useEffect(() => {
     (async () => {
@@ -1415,7 +1575,8 @@ export default function AdminVaultPage() {
             { id: "bulk_import", label: "03 • Bulk Import", icon: Layers },
             { id: "live_sales", label: "04 • Live Sales", icon: Flame },
             { id: "hangings", label: "05 • Event Hangings", icon: Star },
-            { id: "settings", label: "06 • Global Settings", icon: Settings },
+            { id: "banners", label: "06 • Banners", icon: ImageIcon },
+            { id: "settings", label: "07 • Global Settings", icon: Settings },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -3797,6 +3958,235 @@ export default function AdminVaultPage() {
         </form>
       )}
 
+      {activeTab === "banners" && (
+        <div className="space-y-6">
+          <form
+            onSubmit={handleAddBanner}
+            className="liquid-glass-card space-y-5 rounded-3xl p-6"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-[var(--fg)]">
+                  Homepage Promo Banners
+                </h2>
+                <p className="mt-1 text-xs text-[var(--muted)]">
+                  Upload 16:9 banners to the homepage carousel directly below
+                  categories.
+                </p>
+              </div>
+              {banners.length === 0 && (
+                <TactileButton
+                  type="button"
+                  disabled={bannerSaving}
+                  onClick={handleSeedDefaultBanners}
+                  className="min-h-[40px] rounded-full bg-[#D4AF37] px-4 text-[11px] font-bold uppercase tracking-[0.14em] text-[#0A0A0A]"
+                >
+                  Seed Default 4 Banners
+                </TactileButton>
+              )}
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                  Banner Title (Admin Reference)
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={bannerTitle}
+                  onChange={(e) => setBannerTitle(e.target.value)}
+                  placeholder="e.g. Winter 27 Edit"
+                  className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-white/80 px-3.5 text-sm text-[var(--fg)] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                  Banner Image URL (or Upload Below)
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={bannerImageUrl}
+                  onChange={(e) => setBannerImageUrl(e.target.value)}
+                  placeholder="https://... or /banners/..."
+                  className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-white/80 px-3.5 text-sm text-[var(--fg)] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border)] bg-[var(--bg)]/60 px-4 py-4 text-center transition-colors hover:border-[#D4AF37]">
+              <Upload className="h-5 w-5 text-[#D4AF37]" />
+              <span className="mt-1.5 text-xs font-semibold text-[var(--fg)]">
+                {bannerUploading
+                  ? "Uploading to banners bucket..."
+                  : "Tap to Upload Banner Image (16:9 PNG / JPG / WebP)"}
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                disabled={bannerUploading}
+                onChange={handleUploadBannerFile}
+                className="hidden"
+              />
+            </label>
+
+            <div>
+              <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                CTA Destination Link
+              </label>
+              <input
+                type="text"
+                value={bannerCtaLink}
+                onChange={(e) => setBannerCtaLink(e.target.value)}
+                placeholder="/shop/all"
+                className="min-h-[44px] w-full rounded-2xl border border-[var(--border)] bg-white/80 px-3.5 text-sm text-[var(--fg)] focus:outline-none"
+              />
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {[
+                  { label: "All Outfits (/shop/all)", value: "/shop/all" },
+                  { label: "Wear It Out (/wear-it-out)", value: "/wear-it-out" },
+                  { label: "Referrals (/referrals)", value: "/referrals" },
+                  { label: "Under ₹999 (/under-999)", value: "/under-999" },
+                  { label: "Custom URL", value: "https://" },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => setBannerCtaLink(preset.value)}
+                    className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors ${
+                      bannerCtaLink === preset.value
+                        ? "border-[#D4AF37] bg-[#D4AF37]/15 text-[var(--fg)]"
+                        : "border-black/10 bg-white/75 text-[var(--muted)] hover:border-[#D4AF37]"
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <TactileButton
+                type="submit"
+                disabled={bannerSaving}
+                className="flex min-h-[46px] items-center gap-2 rounded-full bg-[#0A0A0A] px-6 text-xs font-bold uppercase tracking-[0.18em] text-white"
+              >
+                <Plus className="h-4 w-4" />
+                <span>{bannerSaving ? "Adding..." : "Add Banner"}</span>
+              </TactileButton>
+              {bannerMsg && (
+                <span className="text-xs font-medium text-[#D4AF37]">
+                  {bannerMsg}
+                </span>
+              )}
+            </div>
+          </form>
+
+          <div className="liquid-glass-card rounded-3xl p-6">
+            <h3 className="mb-4 text-sm font-bold uppercase tracking-[0.16em] text-[var(--fg)]">
+              Active Banners ({banners.length})
+            </h3>
+            {banners.length === 0 ? (
+              <p className="text-xs text-[var(--muted)]">
+                No custom banners in Supabase yet — the homepage is currently
+                showing the 4 built-in default banners. Click &ldquo;Seed Default
+                4 Banners&rdquo; above to manage or reorder them here.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {banners.map((b, idx) => (
+                  <div
+                    key={b.id}
+                    className="flex flex-col gap-3 rounded-2xl border border-black/10 bg-white/75 p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="flex items-center gap-3">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={b.image_url}
+                        alt={b.title}
+                        className="h-14 w-24 shrink-0 rounded-xl border border-black/10 object-cover"
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-[var(--fg)]">
+                          {b.title}
+                        </p>
+                        <div className="mt-1 flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={bannerLinkEdits[b.id] ?? b.cta_link}
+                            onChange={(e) =>
+                              setBannerLinkEdits((prev) => ({
+                                ...prev,
+                                [b.id]: e.target.value,
+                              }))
+                            }
+                            className="h-8 w-44 rounded-lg border border-black/10 bg-white px-2 text-xs text-[var(--fg)] focus:outline-none sm:w-56"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleSaveBannerLink(b)}
+                            className="h-8 rounded-lg bg-[#0A0A0A] px-2.5 text-[10px] font-bold uppercase tracking-wider text-white"
+                          >
+                            Save
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleMoveBanner(idx, -1)}
+                        disabled={idx === 0}
+                        aria-label="Move up"
+                        className="flex h-9 w-9 items-center justify-center rounded-full border border-black/10 bg-white text-[var(--fg)] disabled:opacity-30"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleMoveBanner(idx, 1)}
+                        disabled={idx === banners.length - 1}
+                        aria-label="Move down"
+                        className="flex h-9 w-9 items-center justify-center rounded-full border border-black/10 bg-white text-[var(--fg)] disabled:opacity-30"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleBannerActive(b)}
+                        className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold ${
+                          b.is_active
+                            ? "bg-[#D4AF37]/20 text-[#0A0A0A]"
+                            : "bg-black/5 text-[var(--muted)]"
+                        }`}
+                      >
+                        {b.is_active ? (
+                          <Eye className="h-3.5 w-3.5" />
+                        ) : (
+                          <EyeOff className="h-3.5 w-3.5" />
+                        )}
+                        <span>{b.is_active ? "Active" : "Hidden"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteBanner(b.id)}
+                        aria-label="Delete banner"
+                        className="flex h-9 w-9 items-center justify-center rounded-full border border-red-500/20 bg-red-50 text-red-600 hover:bg-red-100"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="Admin Navigation"
@@ -3809,6 +4199,7 @@ export default function AdminVaultPage() {
             { id: "bulk_import", label: "Bulk", icon: Layers },
             { id: "live_sales", label: "Sales", icon: Flame },
             { id: "hangings", label: "Hangings", icon: Star },
+            { id: "banners", label: "Banners", icon: ImageIcon },
             { id: "settings", label: "Settings", icon: Settings },
           ] as const
         ).map((tab) => {
