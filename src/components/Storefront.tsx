@@ -55,6 +55,30 @@ export function Storefront({ products }: StorefrontProps) {
     [filtered]
   );
 
+  const [recommendedCurated, setRecommendedCurated] = useState<Product[]>(() =>
+    products.filter((p) => p.product_type === "affiliate")
+  );
+  const [recommendedBrand, setRecommendedBrand] = useState<Product[]>(() =>
+    products.filter((p) => p.product_type === "resell")
+  );
+
+  useEffect(() => {
+    const shuffle = (arr: Product[]) => {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    };
+    setRecommendedCurated(
+      shuffle(products.filter((p) => p.product_type === "affiliate"))
+    );
+    setRecommendedBrand(
+      shuffle(products.filter((p) => p.product_type === "resell"))
+    );
+  }, [products]);
+
   const categoryCounts = useMemo(() => {
     const map = new Map<string, number>();
     for (const p of products) {
@@ -96,6 +120,64 @@ export function Storefront({ products }: StorefrontProps) {
             </button>
           )}
         </div>
+      </section>
+
+      {/* Top Collection Switcher: Curated Picks & Zérise Products (above categories) */}
+      <section className="mb-3 grid grid-cols-2 gap-3">
+        <Link
+          href="/category/curated-picks"
+          className="liquid-glass-card group flex min-h-[72px] items-center justify-between gap-2.5 rounded-2xl p-3.5 transition-transform hover:border-[#D4AF37] active:scale-[0.97]"
+        >
+          <div className="min-w-0">
+            <span className="block truncate text-xs font-semibold tracking-wide text-[var(--fg)] sm:text-sm">
+              Curated Picks
+            </span>
+            <span className="mt-0.5 block text-[11px] text-[var(--muted)]">
+              {curatedPicks.length > 0
+                ? `${curatedPicks.length} curated find${curatedPicks.length === 1 ? "" : "s"}`
+                : "Explore finds →"}
+            </span>
+          </div>
+          {curatedPicks[0]?.image_urls?.[0] ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={curatedPicks[0].image_urls[0]}
+              alt="Curated Picks"
+              referrerPolicy="no-referrer"
+              className="h-12 w-12 shrink-0 rounded-xl object-cover shadow-sm"
+            />
+          ) : (
+            <ArrowRight className="h-4 w-4 shrink-0 text-[#D4AF37] transition-transform group-hover:translate-x-0.5" />
+          )}
+        </Link>
+
+        <Link
+          href="/category/zerise-products"
+          className="liquid-glass-card group flex min-h-[72px] items-center justify-between gap-2.5 rounded-2xl p-3.5 transition-transform hover:border-[#D4AF37] active:scale-[0.97]"
+        >
+          <div className="min-w-0">
+            <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-[var(--fg)] sm:text-sm">
+              <ZeriseLogo height={13} forceTheme="light" />
+              <span className="truncate">Products</span>
+            </span>
+            <span className="mt-0.5 block text-[11px] text-[var(--muted)]">
+              {zeriseProducts.length > 0
+                ? `${zeriseProducts.length} brand drop${zeriseProducts.length === 1 ? "" : "s"}`
+                : "Explore drops →"}
+            </span>
+          </div>
+          {zeriseProducts[0]?.image_urls?.[0] ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={zeriseProducts[0].image_urls[0]}
+              alt="Zérise Products"
+              referrerPolicy="no-referrer"
+              className="h-12 w-12 shrink-0 rounded-xl object-cover shadow-sm"
+            />
+          ) : (
+            <ArrowRight className="h-4 w-4 shrink-0 text-[#D4AF37] transition-transform group-hover:translate-x-0.5" />
+          )}
+        </Link>
       </section>
 
       {/* Horizontal Scrollable Cutout Category Pill Strip */}
@@ -278,12 +360,17 @@ export function Storefront({ products }: StorefrontProps) {
             </div>
           </section>
 
-          {/* Curated Picks (Myntra & Meesho Affiliate) */}
+          {/* Recommended from Curated Picks */}
           <section id="curated-picks" className="mb-10 scroll-mt-24">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-medium tracking-tight text-[var(--fg)] sm:text-xl">
-                Curated Picks
-              </h2>
+              <div>
+                <h2 className="text-lg font-medium tracking-tight text-[var(--fg)] sm:text-xl">
+                  Curated Picks
+                </h2>
+                <p className="text-[11px] text-[var(--muted)]">
+                  Recommended from curated finds
+                </p>
+              </div>
               <Link
                 href="/category/curated-picks"
                 className="flex min-h-[44px] items-center gap-1 text-xs font-medium uppercase tracking-[0.16em] text-[#D4AF37]"
@@ -293,13 +380,13 @@ export function Storefront({ products }: StorefrontProps) {
               </Link>
             </div>
 
-            {curatedPicks.length === 0 ? (
+            {recommendedCurated.length === 0 ? (
               <div className="liquid-glass-card rounded-2xl p-8 text-center text-xs text-[var(--muted)]">
                 New real Zérise drops arriving soon.
               </div>
             ) : (
               <div className="scrollbar-hide flex gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-3 lg:grid-cols-4 sm:gap-5 sm:overflow-visible">
-                {curatedPicks.slice(0, 8).map((product) => (
+                {recommendedCurated.slice(0, 8).map((product) => (
                   <ProductCard
                     key={product.id}
                     product={product}
@@ -310,13 +397,18 @@ export function Storefront({ products }: StorefrontProps) {
             )}
           </section>
 
-          {/* Zérise Products (Direct Reselling) */}
+          {/* Recommended from Zérise Products */}
           <section id="zerise-products" className="scroll-mt-24">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-lg font-medium tracking-tight text-[var(--fg)] sm:text-xl">
-                <ZeriseLogo height={18} forceTheme="light" />
-                <span>Products</span>
-              </h2>
+              <div>
+                <h2 className="flex items-center gap-2 text-lg font-medium tracking-tight text-[var(--fg)] sm:text-xl">
+                  <ZeriseLogo height={18} forceTheme="light" />
+                  <span>Products</span>
+                </h2>
+                <p className="text-[11px] text-[var(--muted)]">
+                  Recommended from our brand collection
+                </p>
+              </div>
               <Link
                 href="/category/zerise-products"
                 className="flex min-h-[44px] items-center gap-1 text-xs font-medium uppercase tracking-[0.16em] text-[#D4AF37]"
@@ -326,13 +418,13 @@ export function Storefront({ products }: StorefrontProps) {
               </Link>
             </div>
 
-            {zeriseProducts.length === 0 ? (
+            {recommendedBrand.length === 0 ? (
               <div className="liquid-glass rounded-2xl p-8 text-center text-xs text-[var(--muted)]">
                 New real Zérise drops arriving soon.
               </div>
             ) : (
               <div className="scrollbar-hide flex gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-3 lg:grid-cols-4 sm:gap-5 sm:overflow-visible">
-                {zeriseProducts.slice(0, 8).map((product) => (
+                {recommendedBrand.slice(0, 8).map((product) => (
                   <ProductCard
                     key={product.id}
                     product={product}
