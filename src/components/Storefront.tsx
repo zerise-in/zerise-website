@@ -128,19 +128,19 @@ export function Storefront({ products, liveSales = [] }: StorefrontProps) {
       <section className="mb-3 grid grid-cols-2 gap-3">
         <Link
           href="/category/curated-picks"
-          className="liquid-glass-card flex min-h-[60px] w-full items-center justify-center rounded-2xl px-3 py-3 text-center transition-transform hover:border-[#D4AF37] active:scale-[0.97]"
+          className="flex min-h-[60px] w-full items-center justify-center rounded-2xl border border-black/10 bg-white px-3 py-3 text-center text-[#0A0A0A] shadow-xs transition-transform hover:border-[#D4AF37] active:scale-[0.97]"
         >
-          <span className="text-sm font-semibold tracking-wide text-[var(--fg)] sm:text-base">
+          <span className="text-sm font-semibold tracking-wide text-[#0A0A0A] sm:text-base">
             Curated Picks
           </span>
         </Link>
 
         <Link
           href="/category/zerise-products"
-          className="liquid-glass-card flex min-h-[60px] w-full items-center justify-center rounded-2xl px-3 py-3 text-center transition-transform hover:border-[#D4AF37] active:scale-[0.97]"
+          className="flex min-h-[60px] w-full items-center justify-center rounded-2xl border border-[#0A0A0A] bg-[#0A0A0A] px-3 py-3 text-center text-white shadow-xs transition-transform hover:border-[#D4AF37] active:scale-[0.97]"
         >
-          <span className="flex items-center justify-center gap-1.5 text-sm font-semibold tracking-wide text-[var(--fg)] sm:text-base">
-            <ZeriseLogo height={15} forceTheme="light" />
+          <span className="flex items-center justify-center gap-1.5 text-sm font-semibold tracking-wide text-white sm:text-base">
+            <ZeriseLogo height={15} forceTheme="dark" />
             <span>Products</span>
           </span>
         </Link>
