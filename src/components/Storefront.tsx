@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Search, X } from "lucide-react";
+import { ArrowRight, Flame, Search, X } from "lucide-react";
 import {
   CATEGORIES,
   CATEGORY_IMAGES,
@@ -297,9 +297,17 @@ export function Storefront({ products, liveSales = [] }: StorefrontProps) {
                         className="h-full w-full object-cover"
                       />
                     )}
-                    <span className="absolute left-3 top-3 rounded-full bg-[#D4AF37] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[#0A0A0A]">
-                      Featured Drop
-                    </span>
+                    {featuredProduct.is_featured && (
+                      <span
+                        aria-label="Featured Drop"
+                        className="pointer-events-none absolute left-3 top-3 inline-flex items-center justify-center"
+                      >
+                        <Flame
+                          className="h-6 w-6 text-[#D4AF37] drop-shadow-[0_0_8px_rgba(212,175,55,0.85)]"
+                          strokeWidth={1.75}
+                        />
+                      </span>
+                    )}
                   </div>
 
                   <div className="sm:col-span-7 sm:pl-4">
@@ -316,12 +324,12 @@ export function Storefront({ products, liveSales = [] }: StorefrontProps) {
                     )}
 
                     <div className="mt-4 flex items-baseline gap-2.5">
-                      <span className="text-xl font-semibold text-[var(--fg)]">
+                      <span className="font-price text-xl font-semibold text-[var(--fg)]">
                         ₹{featuredProduct.discounted_price.toLocaleString("en-IN")}
                       </span>
                       {featuredProduct.original_price >
                         featuredProduct.discounted_price && (
-                        <span className="text-xs text-[var(--muted)] line-through">
+                        <span className="font-price text-xs text-[var(--muted)] line-through">
                           ₹{featuredProduct.original_price.toLocaleString("en-IN")}
                         </span>
                       )}

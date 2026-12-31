@@ -213,7 +213,7 @@ export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
                   {product.title}
                 </h1>
               </div>
-              <p className="text-sm font-semibold text-[var(--fg)]">
+              <p className="font-price text-sm font-semibold text-[var(--fg)]">
                 ₹{product.discounted_price.toLocaleString("en-IN")}
               </p>
             </div>

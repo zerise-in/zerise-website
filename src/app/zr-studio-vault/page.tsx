@@ -1641,7 +1641,7 @@ export default function AdminVaultPage() {
               <div className="md:col-span-3 flex flex-wrap gap-3">
                 {(
                   [
-                    { label: "Featured Drop", val: isFeatured, set: setIsFeatured },
+                    { label: "Fire Icon", val: isFeatured, set: setIsFeatured },
                     { label: "New Arrival", val: isNewDrop, set: setIsNewDrop },
                     { label: "Try-On Enabled", val: tryonEnabled, set: setTryonEnabled },
                     { label: "Active", val: isActive, set: setIsActive },

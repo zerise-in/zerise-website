@@ -274,16 +274,16 @@ export function ProductDetailView({
           {/* Pricing Block (Bold % OFF right in description/pricing block) */}
           <div className="liquid-glass-card rounded-2xl p-4">
             <div className="flex flex-wrap items-baseline gap-3">
-              <span className="text-2xl font-bold tracking-tight text-[var(--fg)]">
+              <span className="font-price text-2xl font-bold text-[var(--fg)]">
                 ₹{displayDiscountedPrice.toLocaleString("en-IN")}
               </span>
               {displayOriginalPrice > displayDiscountedPrice && (
-                <span className="text-sm text-[var(--muted)] line-through">
+                <span className="font-price text-sm text-[var(--muted)] line-through">
                   ₹{displayOriginalPrice.toLocaleString("en-IN")}
                 </span>
               )}
               {discountPercent > 0 && (
-                <span className="text-base font-extrabold tracking-tight text-[#D4AF37]">
+                <span className="font-price text-base font-extrabold text-[#D4AF37]">
                   {discountPercent}% OFF
                 </span>
               )}
@@ -588,11 +588,11 @@ export function ProductDetailView({
                         {item.title}
                       </Link>
                       <div className="mt-1.5 flex items-baseline gap-2">
-                        <span className="text-sm font-semibold text-[var(--fg)]">
+                        <span className="font-price text-sm font-semibold text-[var(--fg)]">
                           ₹{item.discounted_price.toLocaleString("en-IN")}
                         </span>
                         {item.original_price > item.discounted_price && (
-                          <span className="text-[11px] text-[var(--muted)] line-through">
+                          <span className="font-price text-[11px] text-[var(--muted)] line-through">
                             ₹{item.original_price.toLocaleString("en-IN")}
                           </span>
                         )}
@@ -656,7 +656,7 @@ export function ProductDetailView({
             <span className="text-xs font-medium text-[var(--muted)]">
               Complete Fit Total ({1 + pairedProducts.length} items)
             </span>
-            <span className="text-sm font-semibold text-[var(--fg)]">
+            <span className="font-price text-sm font-semibold text-[var(--fg)]">
               ₹
               {(
                 product.discounted_price +
@@ -692,11 +692,11 @@ export function ProductDetailView({
       <div className="liquid-glass pb-safe fixed inset-x-0 bottom-0 z-40 border-t px-3 pt-2.5 sm:hidden">
         <div className="flex items-center gap-2">
           <div className="min-w-[74px]">
-            <p className="text-sm font-semibold text-[var(--fg)]">
+            <p className="font-price text-sm font-semibold text-[var(--fg)]">
               ₹{displayDiscountedPrice.toLocaleString("en-IN")}
             </p>
             {displayOriginalPrice > displayDiscountedPrice && (
-              <p className="text-[10px] text-[var(--muted)] line-through">
+              <p className="font-price text-[10px] text-[var(--muted)] line-through">
                 ₹{displayOriginalPrice.toLocaleString("en-IN")}
               </p>
             )}

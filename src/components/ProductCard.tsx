@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, Flame } from "lucide-react";
 import { Product } from "@/types/product";
 import { TactileButton } from "./TactileButton";
 import { ZeriseLogo } from "./ZeriseLogo";
@@ -64,6 +64,17 @@ export function ProductCard({
               {product.product_code}
             </div>
           )}
+          {product.is_featured && (
+            <span
+              aria-label="Trending"
+              className="pointer-events-none absolute left-2.5 top-2.5 inline-flex items-center justify-center"
+            >
+              <Flame
+                className="h-5 w-5 text-[#D4AF37] drop-shadow-[0_0_8px_rgba(212,175,55,0.85)]"
+                strokeWidth={1.75}
+              />
+            </span>
+          )}
         </div>
 
         {/* Card Body */}
@@ -100,16 +111,16 @@ export function ProductCard({
 
           {/* Pricing + Prominent Bold % OFF in description area */}
           <div className="mt-2.5 flex flex-wrap items-baseline gap-2">
-            <span className="text-sm font-bold tracking-tight text-[var(--fg)] sm:text-base">
+            <span className="font-price text-sm font-bold text-[var(--fg)] sm:text-base">
               ₹{product.discounted_price.toLocaleString("en-IN")}
             </span>
             {product.original_price > product.discounted_price && (
-              <span className="text-[11px] text-[var(--muted)] line-through">
+              <span className="font-price text-[11px] text-[var(--muted)] line-through">
                 ₹{product.original_price.toLocaleString("en-IN")}
               </span>
             )}
             {discountPercent > 0 && (
-              <span className="text-xs font-extrabold tracking-tight text-[#D4AF37]">
+              <span className="font-price text-xs font-extrabold text-[#D4AF37]">
                 {discountPercent}% OFF
               </span>
             )}
@@ -127,9 +138,7 @@ export function ProductCard({
             type="button"
             className="flex min-h-[44px] w-full items-center justify-center rounded-full border border-black/10 bg-white px-4 text-sm font-light tracking-wide shadow-sm hover:border-[#D4AF37]"
           >
-            <span className="text-gold-flash">
-              Wear It Out • {triesLeftToday} left
-            </span>
+            <span className="text-gold-flash">Wear It Out</span>
           </TactileButton>
         </Link>
       )}
