@@ -23,6 +23,19 @@ body {
   scroll-behavior: smooth;
 }
 
+/* Main bold fonts & headings use Poppins sans-serif */
+h1,
+h2,
+h3,
+strong,
+b,
+.font-semibold:not(.font-mono),
+.font-bold:not(.font-mono),
+.font-extrabold:not(.font-mono),
+.font-black:not(.font-mono) {
+  font-family: var(--font-poppins), var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
 /* Apple iOS Liquid Glass Surface (Light Monochrome + Gold) */
 .liquid-glass {
   background: linear-gradient(
