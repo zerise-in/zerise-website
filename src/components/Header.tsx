@@ -1,12 +1,44 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { User } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 import { ZeriseLogo } from "./ZeriseLogo";
 import { TactileButton } from "./TactileButton";
 
 export function Header() {
+  const [showSantaHat, setShowSantaHat] = useState(false);
+
+  useEffect(() => {
+    if (window.location.pathname.startsWith("/zr-studio-vault")) {
+      setShowSantaHat(false);
+      return;
+    }
+    let mounted = true;
+    (async () => {
+      try {
+        const supabase = createClient();
+        const { data } = await supabase
+          .from("site_settings")
+          .select("active_hanging")
+          .eq("id", 1)
+          .maybeSingle();
+        if (mounted) {
+          setShowSantaHat(
+            data?.active_hanging === "new_year" ||
+              data?.active_hanging === "christmas"
+          );
+        }
+      } catch {
+        // ignore
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
   return (
     <header className="pt-safe sticky top-0 z-40">
       {/* Soft black fade behind the floating bar when scrolling */}
@@ -23,7 +55,18 @@ export function Header() {
             aria-label="zérise home"
             className="flex min-h-[44px] items-center focus:outline-none"
           >
-            <ZeriseLogo height={24} forceTheme="light" />
+            <span className="relative inline-flex items-center">
+              {showSantaHat && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src="/decorations/santa-hat.png"
+                  alt=""
+                  aria-hidden="true"
+                  className="zerise-hat-tilt pointer-events-none absolute -left-2.5 -top-3.5 z-10 h-6 w-6 object-contain sm:-left-3 sm:-top-4 sm:h-7 sm:w-7"
+                />
+              )}
+              <ZeriseLogo height={24} forceTheme="light" />
+            </span>
           </Link>
 
           {/* Right: Account Icon (44x44 min touch target) */}

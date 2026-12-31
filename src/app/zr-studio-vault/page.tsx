@@ -2511,7 +2511,7 @@ export default function AdminVaultPage() {
                   { id: "onam", label: "Onam", desc: "Marigold & kasavu" },
                   { id: "vishu", label: "Vishu", desc: "Kanikonna & bells" },
                   { id: "christmas", label: "Christmas", desc: "Pine & baubles" },
-                  { id: "new_year", label: "New Year", desc: "Stars & 2027 art" },
+                  { id: "new_year", label: "New Year", desc: "2027, hat & snow" },
                   { id: "diwali", label: "Diwali", desc: "Glowing kandils" },
                   { id: "sale_flash", label: "Flash Sale", desc: "Swaying SALE tags" },
                   { id: "custom", label: "Custom", desc: "Your own builder" },

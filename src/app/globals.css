@@ -147,3 +147,81 @@ body {
     animation: none !important;
   }
 }
+
+/* Staggered 2027 independent pendulum swings, Santa hat tilt, and corner-dense snowfall */
+@keyframes zeriseSwing1 {
+  0% { transform: rotate(-3.5deg); }
+  100% { transform: rotate(2.8deg); }
+}
+
+@keyframes zeriseSwing2 {
+  0% { transform: rotate(2.6deg); }
+  100% { transform: rotate(-4deg); }
+}
+
+@keyframes zeriseSwing3 {
+  0% { transform: rotate(-3deg); }
+  100% { transform: rotate(3.6deg); }
+}
+
+@keyframes zeriseSwing4 {
+  0% { transform: rotate(3.2deg); }
+  100% { transform: rotate(-2.5deg); }
+}
+
+@keyframes zeriseHatTilt {
+  0%, 100% {
+    transform: rotate(-18deg) translateY(0px);
+  }
+  50% {
+    transform: rotate(-14deg) translateY(-1px);
+  }
+}
+
+@keyframes zeriseSnowFall {
+  0% {
+    transform: translate3d(0, -10px, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(var(--snow-dx, 10px), 52vh, 0) rotate(var(--snow-rot, 10deg));
+  }
+  100% {
+    transform: translate3d(calc(var(--snow-dx, 10px) * -0.6), 108vh, 0) rotate(calc(var(--snow-rot, 10deg) * -1));
+  }
+}
+
+.zerise-swing-1 {
+  animation: zeriseSwing1 5.8s ease-in-out 0s infinite alternate;
+}
+
+.zerise-swing-2 {
+  animation: zeriseSwing2 6.7s ease-in-out -1.4s infinite alternate;
+}
+
+.zerise-swing-3 {
+  animation: zeriseSwing3 5.3s ease-in-out -2.8s infinite alternate;
+}
+
+.zerise-swing-4 {
+  animation: zeriseSwing4 7.2s ease-in-out -0.9s infinite alternate;
+}
+
+.zerise-hat-tilt {
+  animation: zeriseHatTilt 6s ease-in-out infinite;
+}
+
+.zerise-snow-flake {
+  animation: zeriseSnowFall var(--snow-dur, 11s) linear var(--snow-delay, -4s) infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zerise-swing-1,
+  .zerise-swing-2,
+  .zerise-swing-3,
+  .zerise-swing-4,
+  .zerise-hat-tilt,
+  .zerise-snow-flake {
+    animation: none !important;
+  }
+}

@@ -327,50 +327,204 @@ function SaleTagStrands({ colors }: { colors: [string, string, string] }) {
   );
 }
 
-function HappyNewYear2027Wordmark() {
+interface SnowParticle {
+  id: number;
+  leftPct: number;
+  widthPx: number;
+  heightPx: number;
+  opacity: number;
+  durSec: number;
+  delaySec: number;
+  dxPx: number;
+  rotDeg: number;
+  desktopOnly: boolean;
+  isCross: boolean;
+}
+
+const SNOW_PARTICLES: SnowParticle[] = Array.from({ length: 76 }, (_, i) => {
+  // Deterministic pseudo-random distribution: 40% left (0-22%), 40% right (78-100%), 20% center (22-78%)
+  const r1 = ((i * 37 + 13) % 100) / 100;
+  const r2 = ((i * 53 + 29) % 100) / 100;
+  const r3 = ((i * 71 + 41) % 100) / 100;
+  const bucket = i % 10;
+  let leftPct: number;
+  if (bucket < 4) {
+    leftPct = 0.5 + r1 * 21.5; // Left corner 0-22%
+  } else if (bucket < 8) {
+    leftPct = 78 + r1 * 21.5; // Right corner 78-100%
+  } else {
+    leftPct = 23 + r1 * 54; // Light sparse center 22-78%
+  }
+
+  const isDash = i % 3 !== 0;
+  const sizeBase = 2 + Math.round(r2 * 3); // 2px-5px
+  return {
+    id: i,
+    leftPct,
+    widthPx: isDash ? sizeBase + 1.5 : sizeBase,
+    heightPx: isDash ? Math.max(1.5, sizeBase * 0.45) : sizeBase,
+    opacity: Number((0.45 + r3 * 0.45).toFixed(2)),
+    durSec: Number((7 + r2 * 9).toFixed(1)), // 7s-16s
+    delaySec: Number((-(r1 * 15)).toFixed(1)), // negative delay so already falling
+    dxPx: Math.round((r3 - 0.5) * 36), // -18px to +18px
+    rotDeg: Math.round((r2 - 0.5) * 40),
+    desktopOnly: i >= 50, // ~50 on mobile, ~76 on desktop
+    isCross: i % 5 === 0,
+  };
+});
+
+function CornerDenseSnowfall({ previewMode }: { previewMode?: boolean }) {
   return (
-    <div className="zerise-float pointer-events-none -mt-9 flex justify-center">
-      <svg
-        viewBox="0 0 540 68"
-        className="h-[46px] w-[290px] sm:h-[54px] sm:w-[360px]"
-        aria-label="Happy New Year 2027"
-      >
-        <defs>
-          <filter id="ny2027-shadow" x="-10%" y="-10%" width="120%" height="130%">
-            <feDropShadow
-              dx="0"
-              dy="3"
-              stdDeviation="2"
-              floodColor="#0A0A0A"
-              floodOpacity="0.45"
-            />
-          </filter>
-        </defs>
-        <text
-          x="270"
-          y="44"
-          textAnchor="middle"
-          filter="url(#ny2027-shadow)"
-          style={{
-            fontFamily:
-              "'Fredoka', 'Baloo 2', 'Comic Sans MS', ui-rounded, system-ui, sans-serif",
-            fontWeight: 900,
-            fontSize: "34px",
-            letterSpacing: "1px",
-            paintOrder: "stroke fill",
-          }}
-          stroke="#0A0A0A"
-          strokeWidth="6"
-          strokeLinejoin="round"
-          fill="#D4AF37"
-        >
-          Happy New Year{" "}
-          <tspan fill="#FFFFFF" stroke="#0A0A0A">
-            2027
-          </tspan>
-        </text>
-      </svg>
+    <div
+      aria-hidden="true"
+      className={
+        previewMode
+          ? "pointer-events-none absolute inset-0 overflow-hidden"
+          : "pointer-events-none fixed inset-0 z-[35] overflow-hidden"
+      }
+    >
+      {SNOW_PARTICLES.map((p) => (
+        <span
+          key={p.id}
+          className={`zerise-snow-flake absolute top-0 block rounded-full bg-white ${
+            p.desktopOnly ? "hidden md:block" : ""
+          }`}
+          style={
+            {
+              left: `${p.leftPct}%`,
+              width: `${p.widthPx}px`,
+              height: `${p.heightPx}px`,
+              opacity: p.opacity,
+              boxShadow: "0 0 4px rgba(255,255,255,0.65)",
+              "--snow-dur": `${p.durSec}s`,
+              "--snow-delay": `${p.delaySec}s`,
+              "--snow-dx": `${p.dxPx}px`,
+              "--snow-rot": `${p.rotDeg}deg`,
+              ...(p.isCross
+                ? {
+                    borderRadius: "1px",
+                    transform: "rotate(25deg)",
+                  }
+                : {}),
+            } as React.CSSProperties
+          }
+        />
+      ))}
     </div>
+  );
+}
+
+function Staggered2027Hangings({ previewMode }: { previewMode?: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 360 116"
+      preserveAspectRatio="xMidYMin meet"
+      className={
+        previewMode
+          ? "mx-auto h-[102px] w-[260px]"
+          : "mx-auto h-[96px] w-[240px] sm:h-[112px] sm:w-[300px]"
+      }
+      aria-label="2027"
+    >
+      <defs>
+        <linearGradient id="gold2027" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#8A621A" />
+          <stop offset="28%" stopColor="#D4AF37" />
+          <stop offset="52%" stopColor="#FFF1B8" />
+          <stop offset="76%" stopColor="#C69738" />
+          <stop offset="100%" stopColor="#8A621A" />
+        </linearGradient>
+        <filter id="gold2027-shadow" x="-15%" y="-10%" width="130%" height="130%">
+          <feDropShadow
+            dx="0"
+            dy="2"
+            stdDeviation="1.6"
+            floodColor="#0A0A0A"
+            floodOpacity="0.22"
+          />
+        </filter>
+      </defs>
+
+      {/* Digit 1: 2 (shortest string) */}
+      <g
+        className="zerise-swing-1"
+        style={{ transformOrigin: "82px 0px" }}
+        filter="url(#gold2027-shadow)"
+      >
+        <line x1="82" y1="0" x2="82" y2="20" stroke="#B68B2D" strokeWidth="1.2" />
+        <text
+          x="82"
+          y="54"
+          textAnchor="middle"
+          fill="url(#gold2027)"
+          fontSize="44"
+          fontWeight="300"
+          fontFamily="var(--font-geist-sans), system-ui, sans-serif"
+        >
+          2
+        </text>
+      </g>
+
+      {/* Digit 2: 0 (slightly lower) */}
+      <g
+        className="zerise-swing-2"
+        style={{ transformOrigin: "145px 0px" }}
+        filter="url(#gold2027-shadow)"
+      >
+        <line x1="145" y1="0" x2="145" y2="30" stroke="#B68B2D" strokeWidth="1.2" />
+        <text
+          x="145"
+          y="64"
+          textAnchor="middle"
+          fill="url(#gold2027)"
+          fontSize="44"
+          fontWeight="300"
+          fontFamily="var(--font-geist-sans), system-ui, sans-serif"
+        >
+          0
+        </text>
+      </g>
+
+      {/* Digit 3: 2 (lower-mid height) */}
+      <g
+        className="zerise-swing-3"
+        style={{ transformOrigin: "212px 0px" }}
+        filter="url(#gold2027-shadow)"
+      >
+        <line x1="212" y1="0" x2="212" y2="46" stroke="#B68B2D" strokeWidth="1.2" />
+        <text
+          x="212"
+          y="80"
+          textAnchor="middle"
+          fill="url(#gold2027)"
+          fontSize="44"
+          fontWeight="300"
+          fontFamily="var(--font-geist-sans), system-ui, sans-serif"
+        >
+          2
+        </text>
+      </g>
+
+      {/* Digit 4: 7 (longest string / lowest) */}
+      <g
+        className="zerise-swing-4"
+        style={{ transformOrigin: "278px 0px" }}
+        filter="url(#gold2027-shadow)"
+      >
+        <line x1="278" y1="0" x2="278" y2="62" stroke="#B68B2D" strokeWidth="1.2" />
+        <text
+          x="278"
+          y="96"
+          textAnchor="middle"
+          fill="url(#gold2027)"
+          fontSize="44"
+          fontWeight="300"
+          fontFamily="var(--font-geist-sans), system-ui, sans-serif"
+        >
+          7
+        </text>
+      </g>
+    </svg>
   );
 }
 
@@ -397,6 +551,37 @@ export function EventHangings({
     customColors?.[2] || DEFAULT_COLORS[2],
   ];
 
+  if (preset === "new_year") {
+    return (
+      <>
+        <CornerDenseSnowfall previewMode={previewMode} />
+        <div
+          aria-hidden="true"
+          className={
+            previewMode
+              ? "pointer-events-none relative h-[116px] w-full select-none overflow-hidden rounded-2xl border border-[var(--border)] bg-gradient-to-b from-black/15 via-black/5 to-transparent"
+              : "pointer-events-none fixed inset-x-0 top-0 z-40 h-[116px] select-none overflow-hidden"
+          }
+        >
+          {previewMode && (
+            <div className="absolute left-3 top-4 inline-flex items-center">
+              <span className="relative inline-flex items-center font-serif text-base font-semibold tracking-tight text-[#0A0A0A]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/decorations/santa-hat.png"
+                  alt=""
+                  className="zerise-hat-tilt pointer-events-none absolute -left-2.5 -top-3.5 h-6 w-6 object-contain"
+                />
+                zérise
+              </span>
+            </div>
+          )}
+          <Staggered2027Hangings previewMode={previewMode} />
+        </div>
+      </>
+    );
+  }
+
   const renderGraphic = () => {
     switch (preset) {
       case "onam":
@@ -405,13 +590,6 @@ export function EventHangings({
         return <FlowerStrands colors={["#FFD54F", "#FFF59D", "#D4AF37"]} />;
       case "christmas":
         return <BaubleStrands colors={["#D32F2F", "#FFFFFF", "#D4AF37"]} />;
-      case "new_year":
-        return (
-          <>
-            <StarStrands colors={["#D4AF37", "#FFFFFF", "#0A0A0A"]} />
-            <HappyNewYear2027Wordmark />
-          </>
-        );
       case "diwali":
         return <LanternStrands colors={["#D4AF37", "#FF7043", "#FFF8E1"]} />;
       case "sale_flash":
