@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { Product } from "@/types/product";
 import { TactileButton } from "./TactileButton";
-import { GoldDotLoader } from "./Preloader";
+import { HalftoneTryOnLoader } from "./HalftoneTryOnLoader";
 import {
   downloadLookWithWatermark,
   prepareTryOnImage,
@@ -379,7 +379,7 @@ export function TryOnStudio({ product, whatsappNumber }: TryOnStudioProps) {
         <div className="lg:col-span-7 space-y-5">
           <div className="liquid-glass-card flex min-h-[420px] flex-col items-center justify-center rounded-3xl p-4 sm:p-6">
             {loading ? (
-              <GoldDotLoader label="" />
+              <HalftoneTryOnLoader previewUrl={beforePreview} />
             ) : resultUrl && beforePreview ? (
               <div className="w-full space-y-4">
                 {/* Before / After Comparison Wipe Slider */}
